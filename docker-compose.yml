@@ -2,8 +2,12 @@ services:
     teamwork_db:
         image: mysql:8.3
         container_name: moaawen_db
+        # Reachable from the server itself only (use an SSH tunnel from outside).
         ports:
-            - "3310:3306"
+            - "127.0.0.1:3310:3306"
+        restart: unless-stopped
+        volumes:
+            - db_data:/var/lib/mysql
         environment:
             MYSQL_ROOT_PASSWORD: secret456
             MYSQL_DATABASE: moaawen
@@ -14,3 +18,7 @@ services:
 
 networks:
     moaawennetwork:
+
+volumes:
+    db_data:
+        name: moaawen_db_data
