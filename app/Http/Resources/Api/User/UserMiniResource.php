@@ -27,7 +27,10 @@ class UserMiniResource extends JsonResource
             'status' => $this->status,
             // Other users' emails stay private; only the user sees their own
             'email' => $this->when((int) $this->id === (int) auth()->id(), $this->email),
-            'avatar' => AttachmentResource::make($this->whenLoaded('avatar')),
+            // Always sent, so every screen (chat, home, settings, login) shows the same picture.
+            'avatar' => $this->resource->loadMissing('avatar')->avatar
+                ? AttachmentResource::make($this->resource->avatar)
+                : null,
             'role' => $this->getRoleNames()[0],
             'rate' => $this->averageRate(),
             'rates_number' => $this->ratingsCount(),

@@ -42,7 +42,10 @@ class UserResource extends JsonResource
             'status' => $this->status,
             'has_bank_account' => $this->hasBankAccount(),
             'has_category' => $this->hasCategory(),
-            'avatar' => AttachmentResource::make($this->whenLoaded('avatar')),
+            // Always sent, so every screen (chat, home, settings, login) shows the same picture.
+            'avatar' => $this->resource->loadMissing('avatar')->avatar
+                ? AttachmentResource::make($this->resource->avatar)
+                : null,
             'rating_avg' => $this->averageRate(),
             'rating_count' => $this->ratingsCount(),
             'completed_projects' => $this->completedProjects(),
