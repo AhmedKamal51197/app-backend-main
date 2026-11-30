@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin\Skill;
 
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Class StoreSkillRequest
@@ -31,9 +32,11 @@ class StoreSkillRequest extends FormRequest
      */
     public function rules(): array
     {
+        // Keyword names are unique inside their category only.
         return [
-            'title_ar' => ['required', 'string', 'max:255', 'min:3', 'unique:skills,title_ar'],
-            'title_en' => ['required', 'string', 'max:255', 'min:3', 'unique:skills,title_en'],
+            'title_ar' => ['required', 'string', 'max:255', 'min:3',
+                Rule::unique('skills', 'title_ar')->where('category_id', $this->category->id)->whereNull('deleted_at')],
+            'title_en' => ['required', 'string', 'max:255', 'min:3', Rule::unique('skills', 'title_en')->where('category_id', $this->category->id)->whereNull('deleted_at')],
         ];
     }
 
