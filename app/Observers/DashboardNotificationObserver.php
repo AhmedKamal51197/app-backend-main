@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\RefundRequest;
 use App\Models\Report;
 use App\Models\Service;
+use App\Models\Skill;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
@@ -57,6 +58,11 @@ class DashboardNotificationObserver
                 'بلاغ جديد',
                 'أرسل ' . $this->userName($model->user) . ' بلاغًا: «' . $model->title . '».',
                 DashboardNotificationTypeEnum::DISPUTE
+            ),
+            $model instanceof Skill => !$model->isPending() ? null : $this->notify(
+                'كلمة مفتاحية جديدة بانتظار المراجعة',
+                'اقترح ' . $this->userName($model->suggestedBy) . ' الكلمة «' . $model->title_ar . '» في تصنيف «'
+                . ($model->category?->title_ar ?? '') . '».'
             ),
             $model instanceof Kyc => $this->notify(
                 'طلب توثيق هوية جديد',

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Portfolio;
 
+use App\Rules\UsableSkill;
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -33,7 +34,7 @@ class StorePortfolioRequest extends FormRequest
             'category_id' => ['required', 'exists:categories,uuid'],
             'sub_category_id' => ['required', 'exists:sub_categories,uuid'],
             'skill_ids' => ['required', 'array', 'min:1'],
-            'skill_ids.*' => ['exists:skills,uuid'],
+            'skill_ids.*' => ['string', new UsableSkill()],
             'hidden' => ['nullable','boolean'],
             'attachments' => ['required', 'array'],
             'attachments.*' => [

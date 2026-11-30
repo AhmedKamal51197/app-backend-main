@@ -25,7 +25,9 @@ class SkillService
      */
     public function index(Category $category, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
+        // Keywords waiting for review are listed separately (admin: /skills/pending).
         return Skill::query()
+            ->approved()
             ->where('category_id', $category->getAttribute('id'))
             ->orderByDesc('created_at')
             ->paginate($perPage);

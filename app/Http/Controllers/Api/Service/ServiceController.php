@@ -256,7 +256,12 @@ class ServiceController extends BaseApiController
     {
         $this->authorize('own', $service);
 
-        $service = $this->service->storeServiceSkills($service, $request->validated()['skill_ids']);
+        $service = $this->service->storeServiceSkills(
+            $service,
+            $request->validated()['skill_ids'] ?? [],
+            $request->validated()['new_skills'] ?? [],
+            $request->user()
+        );
 
         return $this->jsonSuccess(
             ServiceResource::make($service),
@@ -278,7 +283,7 @@ class ServiceController extends BaseApiController
     {
         $this->authorize('own', $service);
 
-        $service = $this->service->removeServiceSkills($service, $request->validated()['skill_ids']);
+        $service = $this->service->removeServiceSkills($service, $request->validated()['skill_ids'] ?? []);
 
         return $this->jsonSuccess(
             ServiceResource::make($service),

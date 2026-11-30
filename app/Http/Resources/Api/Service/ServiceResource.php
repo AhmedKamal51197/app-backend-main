@@ -32,7 +32,11 @@ class ServiceResource extends JsonResource
             'sub_category_id' => $this->subCategory?->uuid,
             'category' => CategoryResource::make($this->whenLoaded('category')),
             'sub_category' => SubCategoryResource::make($this->whenLoaded('subCategory')),
-            'skills' => ServiceSkillResource::collection($this->whenLoaded('skills')),
+            // A keyword waiting for review is visible to the user who typed it only.
+            'skills' => ServiceSkillResource::collection($this->whenLoaded('skills', fn () => $this->skills
+                ->filter(fn ($tag) => !$tag->skill?->isPending()
+                    || (int) $tag->skill->suggested_by === (int) auth()->id())
+                ->values())),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
             'packages' => PackageResource::collection($this->whenLoaded('packages')),
             'rate' => $this->averageRate(),

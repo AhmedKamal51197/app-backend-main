@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Service;
 
+use App\Rules\UsableSkill;
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -28,8 +29,11 @@ class ManageSkillsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'skill_ids' => ['required', 'array', 'min:1'],
-            'skill_ids.*' => ['string', 'exists:skills,uuid'],
+            'skill_ids' => ['required_without:new_skills', 'array'],
+            // Keywords typed by the user: reused if they exist, else sent for review.
+            'new_skills' => ['sometimes', 'array', 'max:5'],
+            'new_skills.*' => ['string', 'min:2', 'max:50'],
+            'skill_ids.*' => ['string', new UsableSkill()],
         ];
     }
 

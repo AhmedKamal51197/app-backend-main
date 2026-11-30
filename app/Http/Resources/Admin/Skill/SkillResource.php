@@ -29,6 +29,13 @@ class SkillResource extends JsonResource
             'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),
             'updated_at_iso' => $this->updated_at?->toIso8601String(),
             'category' => CategoryResource::make($this->whenLoaded('category')),
+            // approved | pending (typed by a user, waiting for review)
+            'status' => $this->status,
+            'suggested_by' => $this->whenLoaded('suggestedBy', fn () => $this->suggestedBy ? [
+                'id' => $this->suggestedBy->uuid,
+                'name' => $this->suggestedBy->name,
+            ] : null),
+            'services_count' => $this->whenCounted('serviceTags', fn () => $this->service_tags_count),
         ];
     }
 }

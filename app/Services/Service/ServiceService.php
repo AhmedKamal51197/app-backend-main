@@ -15,6 +15,7 @@ use App\Models\ServiceTag;
 use App\Models\Skill;
 use App\Models\SubCategory;
 use App\Models\User;
+use App\Services\Skill\SkillSuggestionService;
 use App\Notifications\Services\OneTimeServiceAddedNotification;
 use App\Notifications\Services\PartTimeServiceAddedNotification;
 use Exception;
@@ -157,7 +158,7 @@ class ServiceService
 
             StoreAttachmentAction::store($service, $data['attachments'], 'attachments');
 
-            self::storeServiceSkills($service, $data['skill_ids'] ?? []);
+            self::storeServiceSkills($service, $data['skill_ids'] ?? [], $data['new_skills'] ?? [], $user);
 
             self::storeServicePackages($service, $data['packages'] ?? []);
 
@@ -401,11 +402,20 @@ class ServiceService
      *
      * @throws Exception
      */
-    public function storeServiceSkills(Service $service, array $skills): Service
+    public function storeServiceSkills(Service $service, array $skills, array $newSkills = [], ?User $user = null): Service
     {
         DB::beginTransaction();
         try {
             $skills = Skill::whereIn('uuid', $skills)->get();
+
+            // Typed keywords: reused when they exist, otherwise sent for review.
+            if (!empty($newSkills)) {
+                $skills = $skills->merge(app(SkillSuggestionService::class)->resolve(
+                    (int) $service->getAttribute('category_id'),
+                    $newSkills,
+                    $user ?? $service->user
+                ));
+            }
 
             foreach ($skills as $skill) {
                 $alreadyAttached = $service->skills()

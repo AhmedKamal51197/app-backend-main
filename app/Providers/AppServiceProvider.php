@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\RefundRequest;
 use App\Models\Report;
 use App\Models\Service;
+use App\Models\Skill;
 use App\Observers\DashboardNotificationObserver;
 use App\Observers\OrderObserver;
 use Illuminate\Support\Facades\URL;
@@ -38,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
 
         Order::observe(OrderObserver::class);
 
-        foreach ([Project::class, Service::class, Order::class, RefundRequest::class, PaymentRequest::class, Report::class, Kyc::class] as $model) {
+        foreach ([Project::class, Service::class, Order::class, RefundRequest::class, PaymentRequest::class, Report::class, Kyc::class, Skill::class] as $model) {
             $model::observe(DashboardNotificationObserver::class);
         }
     }

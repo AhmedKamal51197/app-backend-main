@@ -27,6 +27,8 @@ class SkillResource extends JsonResource
             'updated_at' => $this->updated_at?->format('Y-m-d H:i:s'),
             'updated_at_iso' => $this->updated_at?->toIso8601String(),
             'category' => CategoryResource::make($this->whenLoaded('category')),
+            // pending = typed by this user and waiting for admin review
+            'status' => $this->status,
         ];
     }
 }

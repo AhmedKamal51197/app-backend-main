@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Portfolio;
 
+use App\Rules\UsableSkill;
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -29,7 +30,7 @@ class AddPortfolioSkillsRequest extends FormRequest
     {
         return [
             'skill_ids' => ['required', 'array', 'min:1'],
-            'skill_ids.*' => ['exists:skills,uuid'],
+            'skill_ids.*' => ['string', new UsableSkill()],
         ];
     }
 

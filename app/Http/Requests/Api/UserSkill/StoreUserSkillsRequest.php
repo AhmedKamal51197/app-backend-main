@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\UserSkill;
 
+use App\Rules\UsableSkill;
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -31,7 +32,7 @@ class StoreUserSkillsRequest extends FormRequest
     {
         return [
             'skill_ids' => 'required|array|min:1',
-            'skill_ids.*' => 'required|string|exists:skills,uuid',
+            'skill_ids.*' => ['required', 'string', new UsableSkill()],
         ];
     }
 

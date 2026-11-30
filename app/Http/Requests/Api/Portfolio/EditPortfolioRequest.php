@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Portfolio;
 
+use App\Rules\UsableSkill;
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -33,7 +34,7 @@ class EditPortfolioRequest extends FormRequest
             'category_id' => ['nullable', 'exists:categories,uuid'],
             'sub_category_id' => ['nullable', 'exists:sub_categories,uuid'],
             'skill_ids' => ['nullable', 'array'],
-            'skill_ids.*' => ['exists:skills,uuid'],
+            'skill_ids.*' => ['string', new UsableSkill()],
             'hidden' => ['nullable', 'boolean'],
         ];
     }

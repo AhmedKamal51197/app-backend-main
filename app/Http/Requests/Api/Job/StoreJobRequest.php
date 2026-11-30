@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Job;
 
+use App\Rules\UsableSkill;
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -38,7 +39,7 @@ class StoreJobRequest extends FormRequest
             'attachments' => ['required', 'array', 'min:1', 'max:5'],
             'attachments.*' => ['file', 'image', 'mimes:jpeg,jpg,png,gif,svg,webp', 'max:8000'],
             'skill_ids' => ['sometimes', 'array', 'min:1'],
-            'skill_ids.*' => ['string', 'exists:skills,uuid'],
+            'skill_ids.*' => ['string', new UsableSkill()],
         ];
     }
 
