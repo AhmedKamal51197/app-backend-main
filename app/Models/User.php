@@ -85,6 +85,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'is_team_member' => 'boolean',
         'email_verification_otp_expires_at' => 'datetime',
         'fcm_token' => 'string',
+        'account_deleted_at' => 'datetime',
+        'personal_data_purged_at' => 'datetime',
     ];
 
     /**

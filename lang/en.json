@@ -484,5 +484,13 @@
     "The selected skill is invalid": "The selected skill is invalid",
     "This keyword is not waiting for review": "This keyword is not waiting for review",
     "Keyword approved successfully": "Keyword approved successfully",
-    "Keyword rejected successfully": "Keyword rejected successfully"
+    "Keyword rejected successfully": "Keyword rejected successfully",
+    "You have orders in progress, finish or cancel them first": "You have orders in progress, finish or cancel them first",
+    "You have projects in progress, finish or cancel them first": "You have projects in progress, finish or cancel them first",
+    "Your wallet still has a balance, withdraw it first": "Your wallet still has a balance, withdraw it first",
+    "You have a withdrawal request under review": "You have a withdrawal request under review",
+    "You have a refund request under review": "You have a refund request under review",
+    "The password is incorrect": "The password is incorrect",
+    "Your account has been deleted": "Your account has been deleted",
+    "This account has been deleted": "This account has been deleted"
 }

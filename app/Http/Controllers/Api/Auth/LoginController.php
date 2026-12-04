@@ -29,6 +29,16 @@ class LoginController extends BaseApiController
         }
 
         $user = $request->user();
+
+        // A deleted account never signs in again (the email frees up after
+        // the grace period, when the personal data is wiped).
+        if ($user->account_deleted_at) {
+            return $this->jsonError(
+                message: __('This account has been deleted'),
+                code: Response::HTTP_FORBIDDEN
+            );
+        }
+
         $user->update([
             'last_login_at' => now(),
             'fcm_token' => $request->fcm_token ?? $user->fcm_token

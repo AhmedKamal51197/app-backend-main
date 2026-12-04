@@ -504,5 +504,13 @@
     "The selected skill is invalid": "الكلمة المفتاحية المختارة غير صالحة",
     "This keyword is not waiting for review": "هذه الكلمة ليست بانتظار المراجعة",
     "Keyword approved successfully": "تم اعتماد الكلمة المفتاحية",
-    "Keyword rejected successfully": "تم رفض الكلمة المفتاحية"
+    "Keyword rejected successfully": "تم رفض الكلمة المفتاحية",
+    "You have orders in progress, finish or cancel them first": "لديك طلبات جارية، أنهِها أو ألغِها أولًا",
+    "You have projects in progress, finish or cancel them first": "لديك مشاريع جارية، أنهِها أو ألغِها أولًا",
+    "Your wallet still has a balance, withdraw it first": "محفظتك فيها رصيد، اسحبه أولًا",
+    "You have a withdrawal request under review": "لديك طلب سحب قيد المراجعة",
+    "You have a refund request under review": "لديك طلب استرداد قيد المراجعة",
+    "The password is incorrect": "كلمة المرور غير صحيحة",
+    "Your account has been deleted": "تم حذف حسابك",
+    "This account has been deleted": "هذا الحساب محذوف"
 }

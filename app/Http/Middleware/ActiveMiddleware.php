@@ -23,6 +23,10 @@ class ActiveMiddleware
     public function handle(Request $request, Closure $next): mixed
     {
         if (Auth::check()) {
+            if (request()->user()->account_deleted_at) {
+                return $this->jsonError(__('This account has been deleted'), 401);
+            }
+
             if (!(request()->user()->active)) {
                 return $this->jsonError(__('The account is not active, Contact support to enable your account. '));
             }

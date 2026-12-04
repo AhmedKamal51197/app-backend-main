@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Dashboard\DashboardController;
+use App\Http\Controllers\Api\User\AccountDeletionController;
 use App\Http\Controllers\Api\User\UserController;
 use App\Http\Controllers\Api\UserCategory\UserCategoryController;
 use App\Http\Controllers\Api\UserCertificate\UserCertificateController;
@@ -10,6 +11,10 @@ use App\Http\Controllers\Api\UserSubCategory\UserSubCategoryController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('user')->middleware('auth:api')->group(function () {
+    // Account deletion by the user (blocked while orders or money are open).
+    Route::get('/account/deletion-check', [AccountDeletionController::class, 'check']);
+    Route::delete('/account', [AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1');
+
     Route::get('/profile', [UserController::class, 'profile']);
     Route::post('/edit/avatar', [UserController::class, 'changeProfilePicture']);
     Route::post('/change/password', [UserController::class, 'editPassword']);

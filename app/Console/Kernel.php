@@ -14,6 +14,9 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('exchange-rates:update')->daily();
         $schedule->command('tap:sync')->everyFiveMinutes()->withoutOverlapping();
+        // Wipe personal data of accounts deleted more than 30 days ago.
+        $schedule->command('users:purge-deleted')->dailyAt('03:30');
+
         // Remove expired sign-ups that never confirmed their email OTP.
         $schedule->command('model:prune', ['--model' => [\App\Models\PendingRegistration::class]])->daily();
     }

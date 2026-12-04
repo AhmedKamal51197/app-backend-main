@@ -31,6 +31,9 @@ class ProviderController extends BaseApiController
      */
     public function profile(User $user): JsonResponse
     {
+        // Deleted accounts have no public profile.
+        abort_if($user->account_deleted_at !== null, 404);
+
         $user->load([
             'category',
             'subCategory',
