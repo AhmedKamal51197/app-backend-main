@@ -70,7 +70,12 @@ class UserController extends BaseApiController
      */
     public function notifications(Request $request): JsonResponse
     {
-        $notifications = $this->service->notifications(request()->user(), $request->input('limit', Setting::PAGE_RESULT_LIMIT));
+        $perPage = (int) $request->input('limit', Setting::PAGE_RESULT_LIMIT);
+
+        // Guest: same response shape, no notifications.
+        $notifications = request()->user()
+            ? $this->service->notifications(request()->user(), $perPage)
+            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, max($perPage, 1), 1);
 
         return $this->jsonSuccess(NotificationResource::collection($notifications));
     }
