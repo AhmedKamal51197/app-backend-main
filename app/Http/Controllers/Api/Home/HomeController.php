@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Home;
 
 use App\Http\Controllers\Api\BaseApiController;
+use App\Http\Resources\Api\Portfolio\PortfolioResource;
 use App\Http\Resources\Api\Service\ServiceResource;
 use App\Http\Resources\Api\User\UserMiniResource;
 use App\Models\Setting;
@@ -64,5 +65,26 @@ class HomeController extends BaseApiController
         $users = $this->service->users($request->input('limit', Setting::PAGE_RESULT_LIMIT));
 
         return $this->jsonSuccess(UserMiniResource::collection($users));
+    }
+
+    /**
+     * Freelancers' works: the home section and the "view all" page.
+     *
+     * Query: search, category (uuid), sub_category (uuid), sort (popular|latest), limit, page.
+     */
+    public function portfolios(Request $request): JsonResponse
+    {
+        // Lenient: an unknown value falls back to the default instead of an error.
+        $filters = [
+            'search' => mb_substr(trim((string) $request->input('search', '')), 0, 100),
+            'category' => (string) $request->input('category', ''),
+            'sub_category' => (string) $request->input('sub_category', ''),
+            'sort' => $request->input('sort') === 'latest' ? 'latest' : 'popular',
+        ];
+        $limit = min(max((int) $request->input('limit', Setting::PAGE_RESULT_LIMIT), 1), 50);
+
+        $portfolios = $this->service->portfolios($filters, $limit);
+
+        return $this->jsonSuccess(PortfolioResource::collection($portfolios));
     }
 }

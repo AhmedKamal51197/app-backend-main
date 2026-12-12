@@ -5,9 +5,12 @@ namespace App\Services\Home;
 use App\Enums\KycStatusEnum;
 use App\Enums\ServiceTypeEnum;
 use App\Enums\UserStatusEnum;
+use App\Models\Category;
+use App\Models\Portfolio;
 use App\Models\Role;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\SubCategory;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -87,7 +90,53 @@ class HomeService
             })
             ->paginate($perPage);
     }
+
+    /**
+     * Freelancers' works, visible to everyone.
+     *
+     * Only visible works with at least one file, from freelancers whose
+     * identity is approved and whose account is not deleted.
+     * "popular" (default): most favorited first, then newest.
+     */
+    public function portfolios(array $filters, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
+    {
+        $query = Portfolio::query()
+            ->where('hidden', false)
+            ->whereHas('attachments')
+            ->whereHas('user', function ($query) {
+                $query->whereNull('account_deleted_at')
+                    ->whereHas('kycs', function ($query) {
+                        $query->where('status', KycStatusEnum::APPROVED->value);
+                    });
+            })
+            ->withCount('favorites')
+            ->with(['category', 'subCategory', 'attachments', 'skills', 'skills.skill', 'user', 'user.avatar', 'user.category', 'user.roles']);
+
+        if (!empty($filters['category'])) {
+            $query->where('category_id', Category::query()->where('uuid', $filters['category'])->value('id') ?? 0);
+        }
+
+        if (!empty($filters['sub_category'])) {
+            $query->where('sub_category_id', SubCategory::query()->where('uuid', $filters['sub_category'])->value('id') ?? 0);
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $query->where(function ($q) use ($like) {
+                $q->where('title', 'like', $like)
+                    ->orWhere('description', 'like', $like)
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like))
+                    ->orWhereHas('skills.skill', fn ($s) => $s->where('title_ar', 'like', $like)->orWhere('title_en', 'like', $like));
+            });
+        }
+
+        if (($filters['sort'] ?? 'popular') === 'latest') {
+            $query->orderByDesc('created_at');
+        } else {
+            $query->orderByDesc('favorites_count')->orderByDesc('created_at');
+        }
+
+        return $query->paginate($perPage);
+    }
 }
-
-
-
