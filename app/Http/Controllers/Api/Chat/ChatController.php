@@ -57,7 +57,7 @@ class ChatController extends BaseApiController
             return $this->jsonError(__('You do not have access to this chat'), 403);
         }
 
-        $chat->load(['participants', 'chattable', 'messages.sender', 'messages.attachments']);
+        $chat->load(['participants.category', 'chattable', 'messages.sender', 'messages.attachments']);
 
         return $this->jsonSuccess(ChatResource::make($chat));
     }

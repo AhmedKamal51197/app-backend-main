@@ -512,5 +512,7 @@
     "You have a refund request under review": "لديك طلب استرداد قيد المراجعة",
     "The password is incorrect": "كلمة المرور غير صحيحة",
     "Your account has been deleted": "تم حذف حسابك",
-    "This account has been deleted": "هذا الحساب محذوف"
+    "This account has been deleted": "هذا الحساب محذوف",
+    "Specialization must be at least 2 characters": "التخصص يجب أن يكون حرفين على الأقل",
+    "Specialization must not exceed 100 characters": "التخصص يجب ألا يتجاوز 100 حرف"
 }

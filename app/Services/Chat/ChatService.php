@@ -32,7 +32,7 @@ class ChatService
     public function index(User $user, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
         return Chat::query()
-            ->with(['participants', 'chattable', 'messages' => function ($query) {
+            ->with(['participants.category', 'chattable', 'messages' => function ($query) {
                 $query->latest()->limit(1);
             }])
             ->where('is_active', true)
@@ -73,7 +73,7 @@ class ChatService
 
             if ($existingChat) {
                 DB::commit();
-                return $existingChat->load(['participants', 'chattable', 'messages.sender', 'messages.attachments']);
+                return $existingChat->load(['participants.category', 'chattable', 'messages.sender', 'messages.attachments']);
             }
 
             // Create new chat
@@ -90,7 +90,7 @@ class ChatService
 
             DB::commit();
 
-            return $chat->load(['participants', 'chattable', 'messages.sender', 'messages.attachments']);
+            return $chat->load(['participants.category', 'chattable', 'messages.sender', 'messages.attachments']);
 
         } catch (Exception $exception) {
             DB::rollBack();
@@ -252,7 +252,7 @@ class ChatService
 
             DB::commit();
 
-            return $chat->load(['participants', 'chattable']);
+            return $chat->load(['participants.category', 'chattable']);
 
         } catch (Exception $exception) {
             DB::rollBack();
@@ -293,7 +293,7 @@ class ChatService
 
             DB::commit();
 
-            return $chat->load(['participants', 'chattable']);
+            return $chat->load(['participants.category', 'chattable']);
 
         } catch (Exception $exception) {
             DB::rollBack();
@@ -328,7 +328,7 @@ class ChatService
 
             DB::commit();
 
-            return $chat->load(['participants', 'chattable']);
+            return $chat->load(['participants.category', 'chattable']);
 
         } catch (Exception $exception) {
             DB::rollBack();

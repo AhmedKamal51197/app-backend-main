@@ -492,5 +492,7 @@
     "You have a refund request under review": "You have a refund request under review",
     "The password is incorrect": "The password is incorrect",
     "Your account has been deleted": "Your account has been deleted",
-    "This account has been deleted": "This account has been deleted"
+    "This account has been deleted": "This account has been deleted",
+    "Specialization must be at least 2 characters": "Specialization must be at least 2 characters",
+    "Specialization must not exceed 100 characters": "Specialization must not exceed 100 characters"
 }

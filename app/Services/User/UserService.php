@@ -86,6 +86,10 @@ class UserService
                 'name' => $data['name'] ?? $user->getAttribute('name'),
                 'about' => $data['about'] ?? $user->getAttribute('about'),
                 'username' => $data['username'] ?? $user->getAttribute('username'),
+                // Sent empty = cleared; not sent = kept.
+                'specialization' => array_key_exists('specialization', $data)
+                    ? ($data['specialization'] !== null ? trim($data['specialization']) : null)
+                    : $user->getAttribute('specialization'),
             ]);
 
             if (!empty($data['avatar'])) {

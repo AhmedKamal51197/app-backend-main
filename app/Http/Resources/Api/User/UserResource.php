@@ -35,6 +35,8 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'username' => $this->username,
             'about' => $this->about,
+            'specialization' => $this->resource->specializationTitle(),
+            'specialization_own' => $this->specialization,
             'email' => $this->email,
             'mobile' => $this->mobile,
             'kyc_verified' => $this->isKycVerified(),

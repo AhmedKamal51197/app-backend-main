@@ -35,6 +35,7 @@ class ProviderResource extends JsonResource
             'id' => $this->uuid,
             'name' => $this->name,
             'about' => $this->about,
+            'specialization' => $this->resource->specializationTitle(),
             'status' => $this->status,
             'avatar' => AttachmentResource::make($this->whenLoaded('avatar')),
             'rating_avg' => $this->averageRate(),

@@ -32,6 +32,7 @@ class UserMiniResource extends JsonResource
                 ? AttachmentResource::make($this->resource->avatar)
                 : null,
             'role' => $this->getRoleNames()[0],
+            'specialization' => $this->resource->specializationTitle(),
             'rate' => $this->averageRate(),
             'rates_number' => $this->ratingsCount(),
             'category' => UserCategoryResource::make($this->whenLoaded('category')),

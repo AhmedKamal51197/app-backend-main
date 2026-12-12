@@ -30,6 +30,7 @@ class EditProfileRequest extends FormRequest
             'name' => ['nullable', 'min:3'],
             'username' => ['nullable', 'string', 'min:3', 'max:50', 'unique:users,username,' . $userId, 'regex:/^[a-zA-Z0-9_]+$/'],
             'about' => ['nullable', 'min:40', 'max:500'],
+            'specialization' => ['nullable', 'string', 'min:2', 'max:100'],
             'avatar' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,gif,svg,webp', 'max:8000',]
         ];
     }
@@ -49,6 +50,8 @@ class EditProfileRequest extends FormRequest
             'username.regex' => __('Username can only contain letters, numbers, and underscores'),
             'about.min' => __('About must be at least 40 characters'),
             'about.max' => __('About must not exceed 500 characters'),
+            'specialization.min' => __('Specialization must be at least 2 characters'),
+            'specialization.max' => __('Specialization must not exceed 100 characters'),
             'avatar.file' => __('Avatar must be a valid file'),
             'avatar.image' => __('Avatar must be an image'),
             'avatar.mimes' => __('Avatar must be a file of type: jpeg, jpg, png, gif, svg, webp'),

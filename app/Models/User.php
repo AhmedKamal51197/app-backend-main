@@ -186,6 +186,27 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Job title shown next to the name (chat header, profile).
+     * The title the provider wrote, else the provider's main category.
+     * Null when neither exists, never the role.
+     */
+    public function specializationTitle(): ?string
+    {
+        $own = trim((string) $this->getAttribute('specialization'));
+        if ($own !== '') {
+            return $own;
+        }
+
+        if (!$this->getAttribute('category_id') || !$this->hasRole('provider')) {
+            return null;
+        }
+
+        $title = $this->loadMissing('category')->category?->title();
+
+        return $title !== null && $title !== '' ? $title : null;
+    }
+
+    /**
      * Define the user sub category
      *
      * @return BelongsTo
