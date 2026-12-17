@@ -43,7 +43,7 @@ class VerifyEmailOtpNotification extends Notification implements ShouldQueue
             ->subject('تحقّق من بريدك الإلكتروني')
             ->view('team', [
                 'title' => 'مرحبًا بك في معاون',
-                'description' => 'تحقّق من بريدك الإلكتروني للوصول إلى ميزات معاون، رمز التحقق الخاص بك هو: ' . $this->otp,
+                'description' => 'تحقّق من بريدك الإلكتروني للوصول إلى ميزات معاون، رمز التحقق الخاص بك هو: ' . $this->otp . ' (صالح لمدة 10 دقائق، ويلغي أي رمز سابق)',
                 'url' => 'https://moawen.sa',
                 'button_title' => 'تحقّق من بريدك',
             ]);
@@ -58,7 +58,7 @@ class VerifyEmailOtpNotification extends Notification implements ShouldQueue
     {
         return [
             'otp' => $this->otp,
-            'expires_at' => now()->addMinutes(5),
+            'expires_at' => now()->addMinutes(10),
         ];
     }
 }

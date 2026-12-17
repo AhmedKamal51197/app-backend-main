@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Events\LogExceptionEvent;
+use App\Exceptions\OtpException;
 use App\Http\Controllers\Api\BaseApiController;
 use App\Http\Requests\Api\Auth\RegisterRequest;
 use App\Http\Requests\Api\Auth\VerifyRegistrationRequest;
@@ -70,6 +71,8 @@ class RegistrationOtpController extends BaseApiController
     {
         try {
             return $action();
+        } catch (OtpException $exception) {
+            return $this->jsonErrorWithData($exception->getMessage(), $exception->data(), $exception->getCode());
         } catch (RuntimeException $exception) {
             $code = in_array($exception->getCode(), [404, 422, 429], true) ? $exception->getCode() : 400;
 

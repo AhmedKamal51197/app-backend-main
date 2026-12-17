@@ -494,5 +494,6 @@
     "Your account has been deleted": "Your account has been deleted",
     "This account has been deleted": "This account has been deleted",
     "Specialization must be at least 2 characters": "Specialization must be at least 2 characters",
-    "Specialization must not exceed 100 characters": "Specialization must not exceed 100 characters"
+    "Specialization must not exceed 100 characters": "Specialization must not exceed 100 characters",
+    "OTP sent to your email": "OTP sent to your email"
 }

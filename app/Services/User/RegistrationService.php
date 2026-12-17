@@ -2,6 +2,7 @@
 
 namespace App\Services\User;
 
+use App\Exceptions\OtpException;
 use App\Actions\User\CreateUserAction;
 use App\Models\PendingRegistration;
 use App\Models\User;
@@ -89,17 +90,17 @@ class RegistrationService
         $pending = $this->findActive($email);
 
         if ($pending->attempts >= PendingRegistration::MAX_ATTEMPTS) {
-            throw new RuntimeException(__('Too many wrong attempts, please request a new code'), 429);
+            throw OtpException::tooManyAttempts();
         }
 
         if ($pending->otp_expires_at->isPast()) {
-            throw new RuntimeException(__('The code has expired, please request a new code'), 422);
+            throw OtpException::expired();
         }
 
         if (!Hash::check($otp, $pending->otp_hash)) {
             $pending->increment('attempts');
 
-            throw new RuntimeException(__('OTP is not valid'), 422);
+            throw OtpException::invalid(PendingRegistration::MAX_ATTEMPTS - $pending->attempts);
         }
 
         // Someone may have finished a sign-up with this email or mobile meanwhile.
@@ -136,7 +137,7 @@ class RegistrationService
         $pending = PendingRegistration::where('email', mb_strtolower(trim($email)))->first();
 
         if (!$pending || $pending->isExpired()) {
-            throw new RuntimeException(__('No pending registration for this email, please register again'), 404);
+            throw new OtpException(__('No pending registration for this email, please register again'), 'registration_not_found', 404);
         }
 
         return $pending;
@@ -147,7 +148,7 @@ class RegistrationService
         $wait = PendingRegistration::RESEND_SECONDS - (int) $pending->last_sent_at->diffInSeconds(now());
 
         if ($wait > 0) {
-            throw new RuntimeException(__('Please wait :seconds seconds before requesting a new code', ['seconds' => $wait]), 429);
+            throw OtpException::resendWait($wait);
         }
     }
 

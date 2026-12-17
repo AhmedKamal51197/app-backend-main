@@ -514,5 +514,6 @@
     "Your account has been deleted": "تم حذف حسابك",
     "This account has been deleted": "هذا الحساب محذوف",
     "Specialization must be at least 2 characters": "التخصص يجب أن يكون حرفين على الأقل",
-    "Specialization must not exceed 100 characters": "التخصص يجب ألا يتجاوز 100 حرف"
+    "Specialization must not exceed 100 characters": "التخصص يجب ألا يتجاوز 100 حرف",
+    "OTP sent to your email": "تم إرسال رمز التحقق إلى بريدك"
 }

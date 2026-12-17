@@ -71,6 +71,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'remember_token',
         'two_factor_recovery_codes',
         'two_factor_secret',
+        'email_verification_otp',
     ];
 
     /**
@@ -84,6 +85,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'last_login_at' => 'datetime',
         'is_team_member' => 'boolean',
         'email_verification_otp_expires_at' => 'datetime',
+        'email_verification_otp_sent_at' => 'datetime',
         'fcm_token' => 'string',
         'account_deleted_at' => 'datetime',
         'personal_data_purged_at' => 'datetime',
@@ -125,10 +127,13 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-        $this->update([
+        // Same rules as EmailVerificationService (new code replaces the old one).
+        $this->forceFill([
             'email_verification_otp' => $otp,
-            'email_verification_otp_expires_at' => Carbon::now()->addMinutes(5),
-        ]);
+            'email_verification_otp_expires_at' => Carbon::now()->addMinutes(\App\Services\EmailVerification\EmailVerificationService::OTP_MINUTES),
+            'email_verification_otp_sent_at' => Carbon::now(),
+            'email_verification_otp_attempts' => 0,
+        ])->save();
 
         $this->notify(new VerifyEmailOtpNotification($otp));
     }

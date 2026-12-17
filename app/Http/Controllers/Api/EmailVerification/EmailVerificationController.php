@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\EmailVerification;
 
+use App\Exceptions\OtpException;
 use App\Http\Controllers\Api\BaseApiController;
 use App\Http\Requests\Api\EmailVerification\VerifyEmailVerificationRequest;
 use App\Services\EmailVerification\EmailVerificationService;
@@ -14,23 +15,12 @@ use Illuminate\Http\JsonResponse;
  */
 class EmailVerificationController extends BaseApiController
 {
-    /**
-     * Load the service
-     *
-     * @param EmailVerificationService $service
-     */
     public function __construct(protected EmailVerificationService $service)
     {
     }
 
     /**
-     * Verify user email
-     *
-     * @param VerifyEmailVerificationRequest $request
-     *
-     * @return JsonResponse
-     *
-     * @throws Exception
+     * Verify the logged-in user's email with the emailed code.
      */
     public function verify(VerifyEmailVerificationRequest $request): JsonResponse
     {
@@ -40,19 +30,19 @@ class EmailVerificationController extends BaseApiController
             return $this->jsonError(__('Email is already verified'));
         }
 
-        if (!($this->service->verifyOtp($user, $request->input('otp'), false))) {
-            return $this->jsonError(__('OTP is not valid'));
+        try {
+            $this->service->verifyOtp($user, (string) $request->input('otp'));
+        } catch (OtpException $exception) {
+            return $this->jsonErrorWithData($exception->getMessage(), $exception->data(), $exception->getCode());
         }
+
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         return $this->jsonSuccess([], __('Email verified successfully'));
     }
 
     /**
-     * send a verification code to the user email
-     *
-     * @return JsonResponse
-     *
-     * @throws Exception
+     * Send (or resend) a code; the previous code stops working.
      */
     public function send(): JsonResponse
     {
@@ -62,16 +52,12 @@ class EmailVerificationController extends BaseApiController
             return $this->jsonError(__('Email is already verified'));
         }
 
-        // Check if there's already a valid (non-expired) OTP
-        if ($user->email_verification_otp &&
-            $user->email_verification_otp_expires_at &&
-            Carbon::now()->isBefore($user->email_verification_otp_expires_at)) {
-
-            return $this->jsonError(__('An OTP is already active. Please wait for it to expire or use the current OTP'));
+        try {
+            $info = $this->service->sendVerification($user);
+        } catch (OtpException $exception) {
+            return $this->jsonErrorWithData($exception->getMessage(), $exception->data(), $exception->getCode());
         }
 
-        $this->service->sendVerification($user);
-
-        return $this->jsonSuccess([], __('OTP generated and Email sent successfully'));
+        return $this->jsonSuccess($info, __('OTP generated and Email sent successfully'));
     }
 }

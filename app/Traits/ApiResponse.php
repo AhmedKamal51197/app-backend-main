@@ -56,6 +56,18 @@ trait ApiResponse
     }
 
     /**
+     * Failure json response that carries data (e.g. an error reason for the app).
+     */
+    public function jsonErrorWithData(?string $message, array $data, int $code = Response::HTTP_BAD_REQUEST): JsonResponse
+    {
+        return response()->json([
+            'error' => true,
+            'message' => $message,
+            'data' => $data,
+        ], $code);
+    }
+
+    /**
      * * Generate failure json response
      */
     public function jsonError(?string $message, int $code = Response::HTTP_BAD_REQUEST, string $debug = ''): JsonResponse

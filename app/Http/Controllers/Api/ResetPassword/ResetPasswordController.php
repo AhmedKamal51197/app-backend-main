@@ -8,97 +8,95 @@ use App\Http\Requests\Api\ResetPassword\SendResetPasswordOtpRequest;
 use App\Http\Requests\Api\ResetPassword\VerifyResetPasswordOtpRequest;
 use App\Services\EmailVerification\EmailVerificationService;
 use App\Models\User;
-use Carbon\Carbon;
-use Exception;
+use App\Exceptions\OtpException;
 use Illuminate\Http\JsonResponse;
 
 /**
- * Reset Password Controller
+ * Password reset by email code:
+ * send/otp -> verify/otp (checks the code, keeps it) -> reset (uses the code up).
  */
 class ResetPasswordController extends BaseApiController
 {
-    /**
-     * Load the service
-     *
-     * @param EmailVerificationService $service
-     */
     public function __construct(protected EmailVerificationService $service)
     {
     }
 
     /**
-     * Send Otp Verification
-     *
-     * @param SendResetPasswordOtpRequest $request
-     *
-     * @return JsonResponse
-     *
-     * @throws Exception
+     * Send (or resend) a code; the previous code stops working.
      */
     public function sendOtp(SendResetPasswordOtpRequest $request): JsonResponse
     {
-        $user = User::where('email', $request->input('email'))->first();
+        $user = $this->findUser($request->input('email'));
 
         if (!$user) {
             return $this->jsonError(__('No user found with this email'));
         }
 
-        // Check if there's already a valid (non-expired) OTP
-        if ($user->email_verification_otp &&
-            $user->email_verification_otp_expires_at &&
-            Carbon::now()->isBefore($user->email_verification_otp_expires_at)) {
-
-            return $this->jsonError(__('An OTP is already active. Please wait for it to expire or use the current OTP'));
+        try {
+            $info = $this->service->sendVerification($user);
+        } catch (OtpException $exception) {
+            return $this->otpError($exception);
         }
 
-        $this->service->sendVerification($user);
-
-        return $this->jsonSuccess([], __('OTP sent to your email'));
+        return $this->jsonSuccess($info, __('OTP sent to your email'));
     }
 
     /**
-     * Verify Otp is success
-     *
-     * @param VerifyResetPasswordOtpRequest $request
-     *
-     * @return JsonResponse
+     * Check the code before showing the new-password screen (the code stays valid for /reset).
      */
     public function verifyOtp(VerifyResetPasswordOtpRequest $request): JsonResponse
     {
-        $user = User::where('email', $request->input('email'))->first();
+        $user = $this->findUser($request->input('email'));
 
         if (!$user) {
             return $this->jsonError(__('No user found with this email'));
         }
 
-        if (!($this->service->verifyOtp($user, $request->input('otp'), true))) {
-            return $this->jsonError(__('OTP is not valid'));
+        try {
+            $this->service->verifyOtp($user, (string) $request->input('otp'), false);
+        } catch (OtpException $exception) {
+            return $this->otpError($exception);
         }
 
         return $this->jsonSuccess([], __('OTP verified successfully'));
     }
 
     /**
-     * Reset password
-     *
-     * @param ResetPasswordRequest $request
-     *
-     * @return JsonResponse
+     * Set the new password; the code is used up.
      */
     public function resetPassword(ResetPasswordRequest $request): JsonResponse
     {
-        $user = User::where('email', $request->input('email'))->first();
+        $user = $this->findUser($request->input('email'));
 
-        if (!($this->service->verifyOtp($user, $request->input('otp'), true))) {
-            return $this->jsonError(__('OTP is not valid'));
-        };
+        if (!$user) {
+            return $this->jsonError(__('No user found with this email'));
+        }
 
-        $user->update([
+        try {
+            $this->service->verifyOtp($user, (string) $request->input('otp'));
+        } catch (OtpException $exception) {
+            return $this->otpError($exception);
+        }
+
+        $user->forceFill([
             'password' => bcrypt($request->input('password')),
-            'email_verification_otp' => null,
-            'email_verification_otp_expires_at' => null,
-        ]);
+            // The code reached this inbox, so the email is confirmed too.
+            'email_verified_at' => $user->getAttribute('email_verified_at') ?? now(),
+        ])->save();
 
         return $this->jsonSuccess([], __('Password reset successfully'));
+    }
+
+    private function findUser(?string $email): ?User
+    {
+        return User::query()
+            ->where('email', $email)
+            ->whereNull('account_deleted_at')
+            ->first();
+    }
+
+    private function otpError(OtpException $exception): JsonResponse
+    {
+        return $this->jsonErrorWithData($exception->getMessage(), $exception->data(), $exception->getCode());
     }
 }
