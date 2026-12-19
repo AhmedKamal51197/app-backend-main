@@ -58,8 +58,19 @@ class RouteServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
+        // Separate buckets: one dashboard page fires many requests at once and
+        // must not use up the app's limit (or be blocked by it).
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+            if ($request->is('admin/*')) {
+                return Limit::perMinute(600)->by('admin:' . ($request->user()?->id ?: $request->ip()));
+            }
+
+            $user = $request->user();
+
+            return $user
+                ? Limit::perMinute(180)->by('user:' . $user->id)
+                // Guests behind one network share an IP, so the guest limit is higher.
+                : Limit::perMinute(240)->by('ip:' . $request->ip());
         });
     }
 }

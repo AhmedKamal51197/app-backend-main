@@ -94,6 +94,9 @@ class AdminProjectService
             'total_projects' => (clone $allTimeQuery)->count(),
             'active_projects' => (clone $allTimeQuery)->where('status', ProjectStatusEnum::IN_PROGRESS->value)->count(),
             'pending_projects' => (clone $allTimeQuery)->where('status', ProjectStatusEnum::PENDING->value)->count(),
+            // pending_projects = under_review_projects + open_projects
+            'under_review_projects' => (clone $allTimeQuery)->where('status', ProjectStatusEnum::PENDING->value)->where('is_approved', false)->count(),
+            'open_projects' => (clone $allTimeQuery)->where('status', ProjectStatusEnum::PENDING->value)->where('is_approved', true)->count(),
             'completed_projects' => $completedProjects,
             'cancelled_projects' => $cancelledProjects,
             'cancel_pending_projects' => (clone $allTimeQuery)->where('status', ProjectStatusEnum::CANCEL_PENDING->value)->count(),

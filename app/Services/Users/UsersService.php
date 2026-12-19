@@ -117,6 +117,45 @@ class UsersService
 
 
     /**
+     * Count projects per state. "pending" is split: waiting for admin review
+     * (is_approved = false) vs open for proposals (is_approved = true).
+     */
+    private function projectBuckets(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        $rows = (clone $query)
+            ->toBase()
+            ->selectRaw('projects.status as status, projects.is_approved as is_approved, count(*) as total')
+            ->groupBy('projects.status', 'projects.is_approved')
+            ->get();
+
+        $buckets = [
+            'total' => 0,
+            'under_review' => 0,
+            'open' => 0,
+            'in_progress' => 0,
+            'completed' => 0,
+            'cancelled' => 0,
+            'cancel_pending' => 0,
+            'disputed' => 0,
+            'refunded' => 0,
+            'draft' => 0,
+        ];
+
+        foreach ($rows as $row) {
+            $count = (int) $row->total;
+            $buckets['total'] += $count;
+
+            $key = $row->status === \App\Enums\ProjectStatusEnum::PENDING->value
+                ? ((bool) $row->is_approved ? 'open' : 'under_review')
+                : $row->status;
+
+            $buckets[$key] = ($buckets[$key] ?? 0) + $count;
+        }
+
+        return $buckets;
+    }
+
+    /**
      * Get detailed analytics for a specific user
      *
      * @param User $user
@@ -135,6 +174,11 @@ class UsersService
             'projects_active' => $user->activeProjectsCount(),
             'projects_pending' => $user->pendingProjectsCount(),
             'projects_cancelled' => $user->cancelledProjectsCount(),
+            // Owned projects split by the state shown in the projects list
+            // (the buckets add up to `total`).
+            'projects' => $this->projectBuckets($user->projects()->getQuery()),
+            // Projects the user works on as freelancer.
+            'worked_projects' => $this->projectBuckets($user->workedProjects()->getQuery()),
             'platform_net_profit' => $user->platformNetProfit(),
         ];
     }
