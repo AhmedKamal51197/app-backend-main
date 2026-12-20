@@ -32,6 +32,8 @@ class UserMiniResource extends JsonResource
                 ? AttachmentResource::make($this->resource->avatar)
                 : null,
             'role' => $this->getRoleNames()[0],
+            // "Verified" badge (identity approved), for freelancers and clients alike.
+            'kyc_verified' => $this->resource->isKycVerified(),
             'specialization' => $this->resource->specializationTitle(),
             'rate' => $this->averageRate(),
             'rates_number' => $this->ratingsCount(),

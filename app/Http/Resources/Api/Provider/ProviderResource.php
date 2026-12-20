@@ -44,6 +44,7 @@ class ProviderResource extends JsonResource
             'portfolios' => PortfolioResource::collection($this->whenLoaded('portfolios')),
             'services' => ServiceResource::collection($this->whenLoaded('services')),
             'role' => $this->getRoleNames()[0],
+            'kyc_verified' => $this->resource->isKycVerified(),
             'category' => CategoryResource::make($this->whenLoaded('category')),
             'sub_category' => SubCategoryResource::make($this->whenLoaded('subCategory')),
             'country' => CountryResource::make($this->whenLoaded('country')),
