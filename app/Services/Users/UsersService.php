@@ -196,6 +196,8 @@ class UsersService
 
          $user->load([
             'avatar',
+            // The user's own country (seekers have no KYC country).
+            'country',
             'latestKyc.country',
             'latestKyc.attachments',
             'projects' => function ($query) {
