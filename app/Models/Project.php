@@ -35,7 +35,8 @@ class Project extends Model
         'cancelled_at' => 'datetime',
         'completed_at' => 'datetime',
         'started_at' => 'datetime',
-        'is_approved' => 'boolean'
+        'is_approved' => 'boolean',
+        'rejected_at' => 'datetime',
     ];
 
     /**

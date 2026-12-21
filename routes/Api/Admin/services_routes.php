@@ -10,6 +10,7 @@ Route::prefix('services')->group(function () {
         Route::get('/', [ServiceController::class, 'show'])->middleware('permission:Details Services');
         Route::post('/toggle-hidden', [ServiceController::class, 'toggleHidden'])->middleware('permission:Toggle Service Visibility');
         Route::post('/approve', [ServiceController::class, 'approve'])->middleware('permission:Approve Services');
+        Route::post('/reject', [ServiceController::class, 'reject'])->middleware('permission:Approve Services');
         Route::delete('/delete', [ServiceController::class, 'delete'])->middleware('permission:Delete Services');
     });
 });

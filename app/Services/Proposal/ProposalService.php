@@ -2,6 +2,7 @@
 
 namespace App\Services\Proposal;
 
+use App\Services\Notification\UserNotifier;
 use App\Actions\Attachments\StoreAttachmentAction;
 use App\Enums\ProjectStatusEnum;
 use App\Events\LogExceptionEvent;
@@ -63,6 +64,11 @@ class ProposalService
             if (isset($data['attachments'])) {
                 StoreAttachmentAction::store($proposal, $data['attachments'], 'attachments');
             }
+
+            UserNotifier::send($project->user, 'proposal_received',
+                ['project' => $project->title, 'name' => $user->name, 'amount' => $proposal->price],
+                ['project_id' => $project->uuid, 'proposal_id' => $proposal->uuid],
+                'proposal_received:' . $proposal->uuid);
 
             DB::commit();
 

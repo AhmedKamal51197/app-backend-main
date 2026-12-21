@@ -2,6 +2,7 @@
 
 namespace App\Services\Project;
 
+use App\Services\Notification\UserNotifier;
 use App\Actions\Attachments\StoreAttachmentAction;
 use App\Enums\ProjectStatusEnum;
 use App\Enums\ProposalStatusEnum;
@@ -250,6 +251,21 @@ class ProjectService
             $proposal->update([
                 'is_selected' => true
             ]);
+
+            UserNotifier::send($proposal->user, 'proposal_accepted',
+                ['project' => $project->title],
+                ['project_id' => $project->uuid, 'proposal_id' => $proposal->uuid],
+                'proposal_accepted:' . $proposal->uuid);
+
+            // every other freelancer who applied learns the project went to someone else
+            $project->proposals()
+                ->where('id', '!=', $proposal->id)
+                ->with('user')
+                ->get()
+                ->each(fn ($other) => UserNotifier::send($other->user, 'proposal_rejected',
+                    ['project' => $project->title],
+                    ['project_id' => $project->uuid, 'proposal_id' => $other->uuid],
+                    'proposal_rejected:' . $other->uuid));
 
             DB::commit();
 

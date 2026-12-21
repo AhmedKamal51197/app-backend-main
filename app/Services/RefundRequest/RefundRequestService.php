@@ -2,6 +2,7 @@
 
 namespace App\Services\RefundRequest;
 
+use App\Services\Notification\UserNotifier;
 use App\Enums\RefundRequestStatusEnum;
 use App\Events\LogExceptionEvent;
 use App\Models\RefundRequest;
@@ -33,6 +34,8 @@ class RefundRequestService
                 'released_at' => now(),
             ]);
 
+            $this->notifyClient($refundRequest, 'refund_approved');
+
             DB::commit();
 
             return $refundRequest;
@@ -63,6 +66,8 @@ class RefundRequestService
                 'reason' => $reason !== null && $reason !== '' ? $reason : $refundRequest->reason,
             ]);
 
+            $this->notifyClient($refundRequest, 'refund_rejected', $reason);
+
             DB::commit();
 
             return $refundRequest;
@@ -72,5 +77,27 @@ class RefundRequestService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Tell the client who paid the order about the refund decision.
+     */
+    private function notifyClient(RefundRequest $refundRequest, string $type, ?string $reason = null): void
+    {
+        $order = $refundRequest->refundable;
+        if (!$order instanceof \App\Models\Order) {
+            return;
+        }
+
+        $orderable = $order->orderable;
+
+        UserNotifier::send($order->seeker, $type, [
+            'amount' => $refundRequest->getAttribute('amount'),
+            'title' => $orderable->service->title ?? $orderable->title ?? '',
+            'reason' => $reason,
+        ], [
+            'order_id' => $order->getAttribute('uuid'),
+            'refund_id' => $refundRequest->getAttribute('uuid'),
+        ], $type . ':' . $refundRequest->getAttribute('uuid'));
     }
 }

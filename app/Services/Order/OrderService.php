@@ -134,7 +134,6 @@ class OrderService
     {
         DB::beginTransaction();
         try {
-            NotificationAction::send($checkout->user, NotificationReferenceEnum::SYSTEM, '', __('New payment transaction'), __('You have a new credit to your wallet'), false);
 
             $walletCredit = WalletService::createWallet($checkout->user, 0, $checkout->amount, __('Payment Transaction To Website'), $checkout);
             ReceiptService::createReceipt($checkout->user, $checkout->amount, $walletCredit);
@@ -186,15 +185,12 @@ class OrderService
 
             WalletService::createWallet($checkout->user, $checkout->amount, 0, __('Payment Order'), $checkout);
 
-            NotificationAction::send($checkout->user, NotificationReferenceEnum::SYSTEM, '', __('New transaction'), __('You have paid and order'), false);
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('New order paid'), __('Your order has been placed'), true);
 
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('New order sent to you'), __('You have new order, Check to accept'), true);
 
             DB::commit();
 
-            (new OrderNotificationService())->newOrder($order);
+            (new OrderNotificationService())->newOrder($order, (float) $checkout->amount);
 
             $checkout->user->notify(new PaymentReceiptNotification(
                 name: $checkout->user->name,
@@ -227,7 +223,6 @@ class OrderService
     {
         DB::beginTransaction();
         try {
-            NotificationAction::send($checkout->user, NotificationReferenceEnum::SYSTEM, '', __('New payment transaction'), __('You have a new credit to your wallet'), false);
 
             $walletCredit = WalletService::createWallet($checkout->user, 0, $checkout->amount, __('Payment Transaction To Website'), $checkout);
             ReceiptService::createReceipt($checkout->user, $checkout->amount, $walletCredit);
@@ -279,15 +274,12 @@ class OrderService
 
             WalletService::createWallet($checkout->user, $checkout->amount, 0, __('Payment Order'), $checkout);
 
-            NotificationAction::send($checkout->user, NotificationReferenceEnum::SYSTEM, '', __('New transaction'), __('You have paid and order'), false);
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('New order paid'), __('Your order has been placed'), true);
 
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('New order sent to you'), __('You have new order, Check to accept'), true);
 
             DB::commit();
 
-            (new OrderNotificationService())->newOrder($order);
+            (new OrderNotificationService())->newOrder($order, (float) $checkout->amount);
 
             $checkout->user->notify(new PaymentReceiptNotification(
                 name: $checkout->user->name,
@@ -416,8 +408,6 @@ class OrderService
     {
         DB::beginTransaction();
         try {
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order approved'), __('The order has been approved'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order approved'), __('The order has been approved'), true);
 
             $order->update([
                 'status' => OrderStatusEnum::IN_PROGRESS->value,
@@ -454,8 +444,6 @@ class OrderService
     {
         DB::beginTransaction();
         try {
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order rejected'), __('The order has been rejected'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order rejected'), __('The order has been rejected'), true);
 
             $order->update(['status' => OrderStatusEnum::REJECTED->value]);
 
@@ -472,7 +460,6 @@ class OrderService
                 'reason' => __('Order rejected'),
             ]);
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::SYSTEM, '', __('Refund requested'), __('You requested new refund'), true);
 
             (new OrderNotificationService())->reject($order);
 
@@ -541,8 +528,6 @@ class OrderService
                 $cancelledBy = 'provider';
             }
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order cancellation requested'), __('The order has been requested to cancel'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order cancellation requested'), __('The order has been requested to cancel'), true);
 
             $order->update([
                 'status' => OrderStatusEnum::CANCEL_PENDING->value,
@@ -563,9 +548,8 @@ class OrderService
                 $this->projectService->cancel($order->orderable, ['cancellation_reason' => $data['cancellation_reason'] ?? 'Order request Cancel'], false);
             }
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::SYSTEM, '', __('Refund requested'), __('You requested new refund'), true);
 
-            (new OrderNotificationService())->cancellationRequested($order);
+            (new OrderNotificationService())->cancellationRequested($order, $user, $data['cancellation_reason'] ?? null);
 
             DB::commit();
 
@@ -599,8 +583,6 @@ class OrderService
                 $disputedBy = 'provider';
             }
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order disputed'), __('The order has been disputed'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order disputed'), __('The order has been disputed'), true);
 
             $order->update([
                 'status' => OrderStatusEnum::DISPUTED->value,
@@ -619,6 +601,8 @@ class OrderService
                     ]);
                 }
             }
+
+            (new OrderNotificationService())->disputed($order, $user, $data['disputed_reason'] ?? null);
 
             DB::commit();
 
@@ -644,8 +628,6 @@ class OrderService
     {
         DB::beginTransaction();
         try {
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order revision requested'), __('The order has been requested to revision'), false);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order revision requested'), __('The order has been requested to revision'), true);
 
             $order->update(['status' => OrderStatusEnum::REVISION->value]);
             $order->increment('revisions');
@@ -657,7 +639,7 @@ class OrderService
                 'status' => OrderStatusEnum::REVISION->value,
             ]);
 
-            (new OrderNotificationService())->revisionRequested($order);
+            (new OrderNotificationService())->revisionRequested($order, $data['details'] ?? null);
 
             DB::commit();
 
@@ -694,8 +676,6 @@ class OrderService
                 StoreAttachmentAction::store($orderHistory, $data['attachments'], 'attachments', false);
             }
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order release requested'), __('The order has been requested to release'), false);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order release requested'), __('The order has been requested to release'), true);
 
             $order->update(['status' => OrderStatusEnum::RELEASE_PENDING->value]);
 
@@ -757,12 +737,8 @@ class OrderService
                 'rate' => $data['rate'],
             ]);
 
-            // Determine who to notify
-            if ($this->isSeeker($user, $order)) {
-                NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order rated'), __('The seeker has rated the order'), true);
-            } else {
-                NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order rated'), __('The provider has rated the order'), true);
-            }
+            // Tell the rated party
+            (new OrderNotificationService())->rated($order, $user);
 
             // Check if both parties have rated
             $totalRatings = Rate::where('order_id', $order->getAttribute('id'))->count();
@@ -801,8 +777,6 @@ class OrderService
     {
         DB::beginTransaction();
         try {
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order released successfully'), __('The order has been released'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order released successfully'), __('The order has been released'), true);
 
             $commissionSetting = CommissionSetting::where([
                 'key' => 'provider',
@@ -821,9 +795,7 @@ class OrderService
 
             $order->update(['status' => OrderStatusEnum::RELEASED->value, 'provider_commissions' => $provider_commissions]);
 
-            $order->provider->notify(new WalletCreditNotification(($order->getAttribute('price') - $provider_commissions)));
 
-            NotificationAction::send($order->provider, NotificationReferenceEnum::SYSTEM, '', __('New order revenue'), __('Order released and price released'), true);
 
             OrderHistory::create([
                 'order_id' => $order->getAttribute('id'),
@@ -831,7 +803,7 @@ class OrderService
                 'details' => 'released',
                 'status' => OrderStatusEnum::RELEASED->value,
             ]);
-            (new OrderNotificationService())->release($order);
+            (new OrderNotificationService())->release($order, (float) ($order->getAttribute('price') - $provider_commissions));
 
             DB::commit();
 

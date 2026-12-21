@@ -153,8 +153,6 @@ class AdminOrderService
                 'status' => OrderStatusEnum::CANCELLED->value,
             ]);
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order cancelled'), __('The order has been cancelled'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order cancelled'), __('The order has been cancelled'), true);
 
             $order->update(['status' => OrderStatusEnum::CANCELLED->value]);
 
@@ -191,8 +189,6 @@ class AdminOrderService
                 'status' => OrderStatusEnum::REFUNDED->value,
             ]);
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order refunded'), __('The order has been refunded'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Order refunded'), __('The order has been refunded'), true);
 
             Commission::create([
                 'title' => 'Order provider commissions',
@@ -323,8 +319,8 @@ class AdminOrderService
                 }
             }
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Cancellation approved'), __('Your cancellation request has been approved'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Cancellation approved'), __('The cancellation request has been approved'), true);
+            (new OrderNotificationService())->cancellationDecided($order, true);
+
 
             DB::commit();
 
@@ -372,8 +368,8 @@ class AdminOrderService
                 }
             }
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Cancellation rejected'), __('Your cancellation request has been rejected'), true);
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('Cancellation rejected'), __('The cancellation request has been rejected'), true);
+            (new OrderNotificationService())->cancellationDecided($order, false);
+
 
             DB::commit();
 

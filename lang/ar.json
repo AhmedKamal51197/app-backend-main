@@ -521,5 +521,8 @@
     "We sent a code to your new email, confirm it to finish the change": "أرسلنا رمزًا إلى بريدك الجديد، أكّده لإتمام التغيير",
     "There is no email change waiting for confirmation": "لا يوجد تغيير بريد بانتظار التأكيد",
     "Email changed successfully": "تم تغيير البريد الإلكتروني بنجاح",
-    "Email change cancelled": "تم إلغاء تغيير البريد الإلكتروني"
+    "Email change cancelled": "تم إلغاء تغيير البريد الإلكتروني",
+    "Service rejected successfully": "تم رفض الخدمة بنجاح",
+    "Device registered": "تم تسجيل الجهاز",
+    "Device removed": "تم حذف الجهاز"
 }

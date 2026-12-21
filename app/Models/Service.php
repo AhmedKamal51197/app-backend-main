@@ -45,6 +45,7 @@ class Service extends Model
         'hidden' => 'boolean',
         'custom_offer' => 'boolean',
         'is_approved' => 'boolean',
+        'rejected_at' => 'datetime',
     ];
 
     /**

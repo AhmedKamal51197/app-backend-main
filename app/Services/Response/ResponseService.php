@@ -2,6 +2,7 @@
 
 namespace App\Services\Response;
 
+use App\Services\Notification\UserNotifier;
 use App\Actions\Attachments\StoreAttachmentAction;
 use App\Enums\MessageTypeEnum;
 use App\Events\LogExceptionEvent;
@@ -50,6 +51,14 @@ class ResponseService
 
             // Update report timestamp
             $report->touch();
+
+            // Support (anyone but the ticket owner) replied: tell the owner.
+            if ((int) $report->getAttribute('user_id') !== (int) $sender->getAttribute('id')) {
+                UserNotifier::send($report->user, 'support_reply',
+                    ['message' => $response->content ?: '📎'],
+                    ['report_id' => $report->getAttribute('uuid')],
+                    'support_reply:' . $response->getAttribute('uuid'));
+            }
 
             DB::commit();
 

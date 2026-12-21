@@ -2,6 +2,7 @@
 
 namespace App\Services\Project;
 
+use App\Services\Notification\UserNotifier;
 use App\Actions\Categories\CategoriesAveragePricesAction;
 use App\Enums\OrderStatusEnum;
 use App\Enums\ProjectStatusEnum;
@@ -207,6 +208,10 @@ class AdminProjectService
                 ]);
             }
 
+            UserNotifier::send($project->user, 'project_cancellation_approved',
+                ['project' => $project->title], ['project_id' => $project->uuid],
+                'project_cancellation_approved:' . $project->uuid);
+
             DB::commit();
 
             return $project->fresh(['attachments', 'proposals.attachments', 'selectedProposal.attachments', 'category', 'subCategory']);
@@ -249,6 +254,10 @@ class AdminProjectService
                     'status' => ProposalStatusEnum::IN_PROGRESS,
                 ]);
             }
+
+            UserNotifier::send($project->user, 'project_cancellation_rejected',
+                ['project' => $project->title], ['project_id' => $project->uuid],
+                'project_cancellation_rejected:' . $project->uuid . ':' . now()->timestamp);
 
             DB::commit();
 

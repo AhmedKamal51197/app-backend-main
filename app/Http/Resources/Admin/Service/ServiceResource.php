@@ -34,6 +34,10 @@ class ServiceResource extends JsonResource
             'is_enabled' => $this->is_enabled,
             'hidden' => $this->hidden,
             'is_approved' => $this->is_approved,
+            // under_review | approved | rejected (rejected = an admin rejected it, see rejection_reason)
+            'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),
+            'rejection_reason' => $this->is_approved ? null : $this->rejection_reason,
+            'rejected_at_iso' => $this->is_approved ? null : $this->rejected_at?->toIso8601String(),
             'custom_offer' => $this->custom_offer,
             'category_id' => $this->category?->uuid,
             'sub_category_id' => $this->subCategory?->uuid,

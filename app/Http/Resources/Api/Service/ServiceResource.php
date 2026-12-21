@@ -43,6 +43,10 @@ class ServiceResource extends JsonResource
             'rates' => $this->ratingsCount(),
             'is_favorite' => $this->isFavorite(),
             'is_approved' => $this->is_approved,
+            // under_review | approved | rejected (rejected = an admin rejected it, see rejection_reason)
+            'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),
+            'rejection_reason' => $this->is_approved ? null : $this->rejection_reason,
+            'rejected_at_iso' => $this->is_approved ? null : $this->rejected_at?->toIso8601String(),
             'purchase_count' => $this->when(isset($this->purchase_count), $this->purchase_count),
             'total_revenue' => $this->when(isset($this->total_revenue), $this->total_revenue),
             'first_package_price' => $this->when(isset($this->first_package_price), $this->first_package_price),

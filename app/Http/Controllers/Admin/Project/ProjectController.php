@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\BaseAdminController;
 use App\Http\Resources\Admin\Project\ProjectResource;
 use App\Models\Project;
 use App\Models\Setting;
+use App\Services\Notification\UserNotifier;
 use App\Services\Project\AdminProjectService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,7 +90,19 @@ class ProjectController extends BaseAdminController
      */
     public function approve(Project $project): JsonResponse
     {
-        $project->update(['is_approved' => !$project->is_approved]);
+        // Kept as a toggle for the dashboard; only the change to "approved" notifies the client.
+        $approving = !$project->is_approved;
+
+        $project->update($approving
+            ? ['is_approved' => true, 'rejected_at' => null, 'rejection_reason' => null]
+            : ['is_approved' => false]);
+
+        if ($approving) {
+            UserNotifier::send($project->user, 'project_approved',
+                ['project' => $project->title],
+                ['project_id' => $project->uuid],
+                'project_approved:' . $project->uuid);
+        }
 
         return $this->jsonSuccess(ProjectResource::make($project));
     }
@@ -101,9 +114,21 @@ class ProjectController extends BaseAdminController
      *
      * @return JsonResponse
      */
-    public function reject(Project $project): JsonResponse
+    public function reject(Request $request, Project $project): JsonResponse
     {
-        $project->update(['is_approved' => false]);
+        $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+        $reason = trim((string) $request->input('reason', '')) ?: null;
+
+        $project->update([
+            'is_approved' => false,
+            'rejected_at' => now(),
+            'rejection_reason' => $reason,
+        ]);
+
+        UserNotifier::send($project->user, 'project_rejected',
+            ['project' => $project->title, 'reason' => $reason],
+            ['project_id' => $project->uuid],
+            'project_rejected:' . $project->uuid . ':' . $project->rejected_at->timestamp);
 
         return $this->jsonSuccess(ProjectResource::make($project), __('Project rejected successfully'));
     }

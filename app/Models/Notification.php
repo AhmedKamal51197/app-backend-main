@@ -20,6 +20,7 @@ class Notification extends Model
     protected $casts = [
         'important' => 'bool',
         'seen' => 'bool',
+        'data' => 'array',
     ];
 
     /**

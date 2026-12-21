@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment;
 
+use App\Services\Notification\UserNotifier;
 use App\Enums\PaymentGatewaysEnum;
 use App\Models\Order;
 use App\Models\PaymentGateway\PaymentGatewayCheckout;
@@ -317,6 +318,10 @@ class TapService
         // A wallet top-up: credit the paid amount now that the payment is confirmed.
         if ($payable instanceof User) {
             WalletService::createWallet($payable, 0, (float) $checkout->getAttribute('amount'), 'wallet_topup', $checkout);
+
+            UserNotifier::send($payable, 'wallet_topup',
+                ['amount' => $checkout->getAttribute('amount')],
+                [], 'wallet_topup:' . $checkout->getAttribute('uuid'));
 
             return;
         }

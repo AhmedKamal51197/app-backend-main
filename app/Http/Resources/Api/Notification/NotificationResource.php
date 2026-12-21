@@ -27,6 +27,8 @@ class NotificationResource extends JsonResource
             'seen' => $this->seen,
             'reference' => $this->reference,
             'reference_id' => $this->reference_id,
+            'type' => $this->type,
+            'data' => (object) ($this->data ?? []),
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
             'created_at_iso' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->format('Y-m-d H:i:s'),

@@ -719,4 +719,59 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->fcm_token;
     }
+
+    /**
+     * Devices registered for push notifications.
+     *
+     * @return HasMany
+     */
+    public function devices(): HasMany
+    {
+        return $this->hasMany(UserDevice::class);
+    }
+
+    /**
+     * Every FCM token of the user: registered devices plus the legacy single token.
+     *
+     * @return array<int, string>
+     */
+    public function pushTokens(): array
+    {
+        $tokens = $this->devices()->pluck('token')->all();
+        if ($this->fcm_token) {
+            $tokens[] = $this->fcm_token;
+        }
+
+        return array_values(array_unique(array_filter(array_map('trim', $tokens))));
+    }
+
+    /**
+     * Language for notifications sent to this user (ar or en).
+     *
+     * @return string
+     */
+    public function notificationLocale(): string
+    {
+        return in_array($this->locale, ['ar', 'en'], true) ? $this->locale : 'ar';
+    }
+
+    /**
+     * Keep the devices table in step with the fcm_token sent at login/registration.
+     *
+     * @return void
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (User $user) {
+            if ($user->wasChanged('fcm_token') || $user->wasRecentlyCreated) {
+                if ($user->fcm_token) {
+                    try {
+                        UserDevice::register($user, $user->fcm_token);
+                    } catch (\Throwable $exception) {
+                        // never block a login/registration because of a device row
+                    }
+                }
+            }
+        });
+    }
 }

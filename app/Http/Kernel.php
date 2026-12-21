@@ -82,6 +82,7 @@ class Kernel extends HttpKernel
             SubstituteBindings::class,
             Localization::class,
             AppLocalMiddleware::class,
+            \App\Http\Middleware\RememberUserLocale::class,
         ],
     ];
 

@@ -76,7 +76,7 @@ class UserController extends BaseApiController
 
         // Guest: same response shape, no notifications.
         $notifications = request()->user()
-            ? $this->service->notifications(request()->user(), $perPage)
+            ? $this->service->notifications(request()->user(), $perPage, $request->input('mark_seen', '1') !== '0')
             : new \Illuminate\Pagination\LengthAwarePaginator([], 0, max($perPage, 1), 1);
 
         return $this->jsonSuccess(NotificationResource::collection($notifications));

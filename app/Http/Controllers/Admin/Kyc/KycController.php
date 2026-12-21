@@ -134,11 +134,13 @@ class KycController extends BaseAdminController
      * @throws AuthorizationException
      * @throws Exception
      */
-    public function reject(Kyc $kyc): JsonResponse
+    public function reject(Request $request, Kyc $kyc): JsonResponse
     {
         $this->authorize('reject', $kyc);
 
-        $this->service->reject($kyc);
+        $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+
+        $this->service->reject($kyc, trim((string) $request->input('reason', '')) ?: null);
 
         return $this->jsonSuccess([], __('KYC successfully rejected'));
     }

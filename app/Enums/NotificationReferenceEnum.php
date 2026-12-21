@@ -15,4 +15,10 @@ enum NotificationReferenceEnum: string
     case SYSTEM = 'system';
     case CHAT = 'chat';
     case ORDER = 'order';
+    case PROJECT = 'project';
+    case PROPOSAL = 'proposal';
+    case WALLET = 'wallet';
+    case WITHDRAWAL = 'withdrawal';
+    case KYC = 'kyc';
+    case SUPPORT = 'support';
 }

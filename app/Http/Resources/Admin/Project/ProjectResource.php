@@ -32,6 +32,10 @@ class ProjectResource extends JsonResource
             'time' => $this->time,
             'status' => $this->status,
             'is_approved' => $this->is_approved,
+            // under_review | approved | rejected (rejected = an admin rejected it, see rejection_reason)
+            'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),
+            'rejection_reason' => $this->is_approved ? null : $this->rejection_reason,
+            'rejected_at_iso' => $this->is_approved ? null : $this->rejected_at?->toIso8601String(),
             'start_date' => $this->start_date?->format('Y-m-d H:i:s'),
             'end_date' => $this->end_date?->format('Y-m-d H:i:s'),
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),

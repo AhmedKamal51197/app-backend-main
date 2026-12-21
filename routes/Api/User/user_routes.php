@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Dashboard\DashboardController;
 use App\Http\Controllers\Api\User\AccountDeletionController;
 use App\Http\Controllers\Api\User\EmailChangeController;
+use App\Http\Controllers\Api\User\NotificationController;
 use App\Http\Controllers\Api\User\UserController;
 use App\Http\Controllers\Api\UserCategory\UserCategoryController;
 use App\Http\Controllers\Api\UserCertificate\UserCertificateController;
@@ -17,6 +18,13 @@ Route::prefix('user')->middleware('auth:api')->group(function () {
     Route::delete('/account', [AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1');
 
     Route::get('/profile', [UserController::class, 'profile']);
+    // Notifications: unread badge and read state.
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::post('/notifications/read', [NotificationController::class, 'markRead']);
+    // Push devices (FCM tokens): register after login / token refresh, remove on logout.
+    Route::post('/devices', [NotificationController::class, 'registerDevice'])->middleware('throttle:30,1');
+    Route::delete('/devices', [NotificationController::class, 'removeDevice']);
+    Route::post('/devices/remove', [NotificationController::class, 'removeDevice']);
     // Email change started from edit/profile: confirm the code sent to the new email.
     Route::prefix('email')->middleware('throttle:20,1')->group(function () {
         Route::post('/confirm', [EmailChangeController::class, 'confirm']);

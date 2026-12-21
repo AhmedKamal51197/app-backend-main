@@ -14,6 +14,7 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('exchange-rates:update')->daily();
         $schedule->command('tap:sync')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('notifications:retry-failed')->everyTenMinutes()->withoutOverlapping();
         // Wipe personal data of accounts deleted more than 30 days ago.
         $schedule->command('users:purge-deleted')->dailyAt('03:30');
 

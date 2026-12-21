@@ -53,12 +53,16 @@ class UserService
      *
      * @return LengthAwarePaginator
      */
-    public function notifications(User $user, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
+    public function notifications(User $user, int $perPage = Setting::PAGE_RESULT_LIMIT, bool $markSeen = true): LengthAwarePaginator
     {
         $notifications = Notification::query()
             ->where('user_id', $user->id)
             ->orderByDesc('created_at')
             ->paginate($perPage);
+
+        if (!$markSeen) {
+            return $notifications;
+        }
 
         Notification::query()
             ->where('user_id', $user->id)

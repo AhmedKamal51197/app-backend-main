@@ -2,6 +2,7 @@
 
 namespace App\Services\Kyc;
 
+use App\Services\Notification\UserNotifier;
 use App\Actions\Attachments\StoreAttachmentAction;
 use App\Enums\KycStatusEnum;
 use App\Events\LogExceptionEvent;
@@ -128,7 +129,8 @@ class KycService
                 'status' => KycStatusEnum::APPROVED->value,
             ]);
 
-            $kyc->user->notify(new (KycApprovedNotification::class));
+            UserNotifier::send($kyc->user, 'kyc_approved', [], ['kyc_id' => $kyc->getAttribute('uuid')],
+                'kyc_approved:' . $kyc->getAttribute('uuid'));
 
             DB::commit();
 
@@ -151,7 +153,7 @@ class KycService
      *
      * @throws Exception
      */
-    public function reject(Kyc $kyc): Kyc
+    public function reject(Kyc $kyc, ?string $reason = null): Kyc
     {
         DB::beginTransaction();
         try {
@@ -159,7 +161,8 @@ class KycService
                 'status' => KycStatusEnum::REJECTED->value,
             ]);
 
-            $kyc->user->notify(new (KycRejectedNotification::class));
+            UserNotifier::send($kyc->user, 'kyc_rejected', ['reason' => $reason], ['kyc_id' => $kyc->getAttribute('uuid')],
+                'kyc_rejected:' . $kyc->getAttribute('uuid'));
 
             DB::commit();
 

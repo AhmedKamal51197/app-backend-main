@@ -9,8 +9,10 @@ use App\Enums\OrderDirectionEnum;
 use App\Enums\TimePeriodEnum;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Services\Notification\UserNotifier;
 use App\Services\Service\AdminServiceService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * A class defines the Service controller
@@ -96,9 +98,48 @@ class ServiceController extends BaseAdminController
      */
     public function approve(Service $service): JsonResponse
     {
-        $service->update(['is_approved' => !$service->is_approved]);
+        // Kept as a toggle for the dashboard; only the change to "approved" notifies the freelancer.
+        $approving = !$service->is_approved;
+
+        $service->update($approving
+            ? ['is_approved' => true, 'rejected_at' => null, 'rejection_reason' => null]
+            : ['is_approved' => false]);
+
+        if ($approving && !$service->custom_offer) {
+            UserNotifier::send($service->user, 'service_approved',
+                ['service' => $service->title],
+                ['service_id' => $service->uuid],
+                'service_approved:' . $service->uuid);
+        }
 
         return $this->jsonSuccess(ServiceResource::make($service));
+    }
+
+    /**
+     * Reject a service (optional reason shown to the freelancer)
+     *
+     * @param Request $request
+     * @param Service $service
+     *
+     * @return JsonResponse
+     */
+    public function reject(Request $request, Service $service): JsonResponse
+    {
+        $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+        $reason = trim((string) $request->input('reason', '')) ?: null;
+
+        $service->update([
+            'is_approved' => false,
+            'rejected_at' => now(),
+            'rejection_reason' => $reason,
+        ]);
+
+        UserNotifier::send($service->user, 'service_rejected',
+            ['service' => $service->title, 'reason' => $reason],
+            ['service_id' => $service->uuid],
+            'service_rejected:' . $service->uuid . ':' . $service->rejected_at->timestamp);
+
+        return $this->jsonSuccess(ServiceResource::make($service), __('Service rejected successfully'));
     }
 
     /**

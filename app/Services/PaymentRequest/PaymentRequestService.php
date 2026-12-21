@@ -2,6 +2,7 @@
 
 namespace App\Services\PaymentRequest;
 
+use App\Services\Notification\UserNotifier;
 use App\Enums\PaymentRequestStatusEnum;
 use App\Events\LogExceptionEvent;
 use App\Models\PaymentRequest;
@@ -94,7 +95,10 @@ class PaymentRequestService
                 $paymentRequest
             );
 
-            $paymentRequest->user->notify(new PaymentRequestApprovedNotification($paymentRequest->getAttribute('amount')));
+            UserNotifier::send($paymentRequest->user, 'withdrawal_approved',
+                ['amount' => $paymentRequest->getAttribute('amount')],
+                ['withdrawal_id' => $paymentRequest->getAttribute('uuid')],
+                'withdrawal_approved:' . $paymentRequest->getAttribute('uuid'));
 
             $paymentRequest->user->notify(new PaymentReceiptNotification(
                 name: $paymentRequest->user->name,
@@ -134,9 +138,10 @@ class PaymentRequestService
 
             WalletService::createWallet($paymentRequest->user, 0, $paymentRequest->getAttribute('amount'), __('Payment Request Rejected'), $paymentRequest);
 
-            $paymentRequest->user->notify(new PaymentRequestRejectedNotification($paymentRequest->getAttribute('amount')));
-
-            $paymentRequest->user->notify(new WalletCreditNotification($paymentRequest->getAttribute('amount')));
+            UserNotifier::send($paymentRequest->user, 'withdrawal_rejected',
+                ['amount' => $paymentRequest->getAttribute('amount'), 'reason' => $notes],
+                ['withdrawal_id' => $paymentRequest->getAttribute('uuid')],
+                'withdrawal_rejected:' . $paymentRequest->getAttribute('uuid'));
 
             DB::commit();
 

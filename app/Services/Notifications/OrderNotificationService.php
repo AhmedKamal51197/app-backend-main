@@ -3,21 +3,14 @@
 namespace App\Services\Notifications;
 
 use App\Models\Order;
-use App\Notifications\Order\NewOrderNotification;
-use App\Notifications\Order\OrderApprovedNotification;
-use App\Notifications\Order\OrderCancellationRequestedNotification;
-use App\Notifications\Order\OrderCancelledNotification;
-use App\Notifications\Order\OrderCompletedNotification;
-use App\Notifications\Order\OrderPurchasedNotification;
-use App\Notifications\Order\OrderRefundedNotification;
-use App\Notifications\Order\OrderRejectedNotification;
-use App\Notifications\Order\OrderReleasedNotification;
-use App\Notifications\Order\OrderRenewedNotification;
-use App\Notifications\Order\OrderRequestReleaseNotification;
-use App\Notifications\Order\OrderRevisionRequestedNotification;
+use App\Models\Project;
+use App\Models\User;
+use App\Services\Notification\UserNotifier;
 
 /**
- * A class defines the notification for orders
+ * Order events -> client (seeker) and freelancer (provider) notifications.
+ * Every notification goes to the inbox, push and email (see UserNotifier) once
+ * the surrounding transaction has committed.
  */
 class OrderNotificationService
 {
@@ -32,183 +25,199 @@ class OrderNotificationService
     {
         return [
             'code' => $order->code,
-            'name' => $order->orderable->service->title ??  $order->orderable->title,
+            'name' => $order->orderable->service->title ?? $order->orderable->title ?? '',
         ];
     }
 
     /**
-     * Send notification for new order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * Placeholders shared by every order notification.
      */
-    public function newOrder(Order $order): void
+    private function vars(Order $order, array $extra = []): array
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderPurchasedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new NewOrderNotification($info['code'], $info['name']));
+        return array_merge([
+            'title' => $this->info($order)['name'],
+            'order' => $order->code,
+            'amount' => $order->getAttribute('price'),
+        ], $extra);
     }
 
     /**
-     * Send notification for approved
-     *
-     * @param Order $order
-     *
-     * @return void
+     * Routing data for the app.
+     */
+    private function data(Order $order): array
+    {
+        $orderable = $order->orderable;
+
+        return array_filter([
+            'order_id' => $order->getAttribute('uuid'),
+            'project_id' => $orderable instanceof Project ? $orderable->getAttribute('uuid') : null,
+            'service_id' => $orderable && !($orderable instanceof Project) ? $orderable->service?->getAttribute('uuid') : null,
+        ]);
+    }
+
+    private function key(string $event, Order $order, string $suffix = ''): string
+    {
+        return $event . ':' . $order->getAttribute('uuid') . ($suffix !== '' ? ':' . $suffix : '');
+    }
+
+    /**
+     * Payment done and the order created: client gets a payment confirmation, the
+     * freelancer gets the new order.
+     */
+    public function newOrder(Order $order, ?float $paidAmount = null): void
+    {
+        UserNotifier::send($order->seeker, 'order_placed',
+            $this->vars($order, ['amount' => $paidAmount ?? $order->getAttribute('price')]),
+            $this->data($order), $this->key('order_placed', $order));
+
+        UserNotifier::send($order->provider, 'order_received',
+            $this->vars($order, ['name' => $order->seeker?->name]),
+            $this->data($order), $this->key('order_received', $order));
+    }
+
+    /**
+     * The freelancer accepted the order.
      */
     public function approved(Order $order): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderApprovedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderApprovedNotification($info['code'], $info['name']));
+        UserNotifier::send($order->seeker, 'order_accepted', $this->vars($order), $this->data($order), $this->key('order_accepted', $order));
     }
 
     /**
-     * Send notification for reject order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * The freelancer declined the order.
      */
     public function reject(Order $order): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderRejectedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderRejectedNotification($info['code'], $info['name']));
+        UserNotifier::send($order->seeker, 'order_declined', $this->vars($order), $this->data($order), $this->key('order_declined', $order));
     }
 
     /**
-     * Send notification for cancel order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * Cancelled by the admin.
      */
     public function cancelled(Order $order): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderCancelledNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderCancelledNotification($info['code'], $info['name']));
+        foreach ([$order->seeker, $order->provider] as $user) {
+            UserNotifier::send($user, 'order_cancelled', $this->vars($order), $this->data($order), $this->key('order_cancelled', $order));
+        }
     }
 
     /**
-     * Send notification for refund order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * Refunded by the admin.
      */
     public function refunded(Order $order): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderRefundedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderRefundedNotification($info['code'], $info['name']));
+        UserNotifier::send($order->seeker, 'order_refunded_client', $this->vars($order), $this->data($order), $this->key('order_refunded', $order));
+        UserNotifier::send($order->provider, 'order_refunded_freelancer', $this->vars($order), $this->data($order), $this->key('order_refunded', $order));
     }
 
     /**
-     * Send notification for cancel requested order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * One party asked to cancel: the requester gets a confirmation, the other party is told.
      */
-    public function cancellationRequested(Order $order): void
+    public function cancellationRequested(Order $order, ?User $requester = null, ?string $reason = null): void
     {
-        $info = $this->info($order);
+        [$requester, $other] = $this->split($order, $requester);
+        $suffix = (string) now()->timestamp;
 
-        $order->seeker->notify(new OrderCancellationRequestedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderCancellationRequestedNotification($info['code'], $info['name']));
+        UserNotifier::send($requester, 'cancellation_request_sent', $this->vars($order), $this->data($order), $this->key('cancellation_requested', $order, $suffix));
+        UserNotifier::send($other, 'cancellation_requested',
+            $this->vars($order, ['name' => $requester?->name, 'reason' => $reason]),
+            $this->data($order), $this->key('cancellation_requested', $order, $suffix));
     }
 
     /**
-     * Send notification for complete order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * The admin approved / declined a cancellation request.
+     */
+    public function cancellationDecided(Order $order, bool $approved): void
+    {
+        $type = $approved ? 'cancellation_approved' : 'cancellation_rejected';
+        $suffix = (string) now()->timestamp;
+
+        foreach ([$order->seeker, $order->provider] as $user) {
+            UserNotifier::send($user, $type, $this->vars($order), $this->data($order), $this->key($type, $order, $suffix));
+        }
+    }
+
+    /**
+     * One party opened a dispute.
+     */
+    public function disputed(Order $order, ?User $requester = null, ?string $reason = null): void
+    {
+        [$requester, $other] = $this->split($order, $requester);
+        $suffix = (string) now()->timestamp;
+
+        UserNotifier::send($requester, 'dispute_submitted', $this->vars($order), $this->data($order), $this->key('dispute', $order, $suffix));
+        UserNotifier::send($other, 'dispute_opened',
+            $this->vars($order, ['name' => $requester?->name, 'reason' => $reason]),
+            $this->data($order), $this->key('dispute', $order, $suffix));
+    }
+
+    /**
+     * Kept for compatibility: completion is announced on release.
      */
     public function complete(Order $order): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderCompletedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderCompletedNotification($info['code'], $info['name']));
     }
 
     /**
-     * Send notification for release order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * The client accepted the delivery: order completed, freelancer earnings credited.
      */
-    public function release(Order $order): void
+    public function release(Order $order, ?float $earnings = null): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderReleasedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderReleasedNotification($info['code'], $info['name']));
+        UserNotifier::send($order->seeker, 'order_completed_client', $this->vars($order), $this->data($order), $this->key('order_completed', $order));
+        UserNotifier::send($order->provider, 'order_completed_freelancer',
+            $this->vars($order, ['amount' => $earnings ?? $order->getAttribute('price')]),
+            $this->data($order), $this->key('order_completed', $order));
     }
 
     /**
-     * Send notification for release request for order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * The freelancer submitted the work for review.
      */
     public function releaseRequested(Order $order): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderRequestReleaseNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderRequestReleaseNotification($info['code'], $info['name']));
+        UserNotifier::send($order->seeker, 'delivery_submitted', $this->vars($order), $this->data($order),
+            $this->key('delivery_submitted', $order, (string) now()->timestamp));
     }
 
     /**
-     * Send notification for renew order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * The order was renewed (paid again).
      */
     public function renew(Order $order): void
     {
-        $info = $this->info($order);
-
-        $order->seeker->notify(new OrderRenewedNotification($info['code'], $info['name']));
-
-        $order->provider->notify(new OrderRenewedNotification($info['code'], $info['name']));
+        $suffix = (string) now()->timestamp;
+        foreach ([$order->seeker, $order->provider] as $user) {
+            UserNotifier::send($user, 'order_renewed', $this->vars($order), $this->data($order), $this->key('order_renewed', $order, $suffix));
+        }
     }
 
     /**
-     * Send notification for revision requested order
-     *
-     * @param Order $order
-     *
-     * @return void
+     * The client asked for a revision.
      */
-    public function revisionRequested(Order $order): void
+    public function revisionRequested(Order $order, ?string $details = null): void
     {
-        $info = $this->info($order);
+        UserNotifier::send($order->provider, 'revision_requested',
+            $this->vars($order, ['reason' => $details]),
+            $this->data($order), $this->key('revision_requested', $order, (string) $order->getAttribute('revisions')));
+    }
 
-        $order->seeker->notify(new OrderRevisionRequestedNotification($info['code'], $info['name']));
+    /**
+     * One party rated the other.
+     */
+    public function rated(Order $order, User $rater): void
+    {
+        $rated = (int) $rater->getAttribute('id') === (int) $order->getAttribute('seeker_id') ? $order->provider : $order->seeker;
 
-        $order->provider->notify(new OrderRevisionRequestedNotification($info['code'], $info['name']));
+        UserNotifier::send($rated, 'order_rated', $this->vars($order, ['name' => $rater->name]), $this->data($order),
+            $this->key('order_rated', $order, (string) $rater->getAttribute('id')));
+    }
+
+    /**
+     * @return array{0: ?User, 1: ?User} [requester, other party]
+     */
+    private function split(Order $order, ?User $requester): array
+    {
+        $requester ??= request()->user();
+        $isSeeker = $requester && (int) $requester->getAttribute('id') === (int) $order->getAttribute('seeker_id');
+
+        return $isSeeker ? [$order->seeker, $order->provider] : [$order->provider, $order->seeker];
     }
 }

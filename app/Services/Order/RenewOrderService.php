@@ -97,7 +97,6 @@ class RenewOrderService
     {
         DB::beginTransaction();
         try {
-            NotificationAction::send($checkout->user, NotificationReferenceEnum::SYSTEM, '', __('New payment transaction'), __('You have a new credit to your wallet'), false);
 
             $walletCredit = WalletService::createWallet($checkout->user, 0, $checkout->amount, __('Payment Transaction To Website Renew Order'), $checkout);
             ReceiptService::createReceipt($checkout->user, $checkout->amount, $walletCredit);
@@ -128,11 +127,8 @@ class RenewOrderService
 
             WalletService::createWallet($checkout->user, $checkout->amount, 0, __('Renew Part time Order'), $checkout);
 
-            NotificationAction::send($checkout->user, NotificationReferenceEnum::SYSTEM, '', __('New transaction'), __('You have renewed and order'), false);
 
-            NotificationAction::send($order->seeker, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('New order renewed'), __('Your order has been placed'), true);
 
-            NotificationAction::send($order->provider, NotificationReferenceEnum::ORDER, $order->getAttribute('uuid'), __('New order renewed sent to you'), __('You have new order, Check to accept'), true);
 
             (new OrderNotificationService())->renew($order);
 

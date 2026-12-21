@@ -2,6 +2,7 @@
 
 namespace App\Services\Offer;
 
+use App\Services\Notification\UserNotifier;
 use App\Enums\MessageTypeEnum;
 use App\Events\LogExceptionEvent;
 use App\Models\Category;
@@ -119,6 +120,12 @@ class OfferService
                 'messageable_type' => Chat::class,
                 'messageable_id' => $chat->id,
             ]);
+
+            $recipient = $chat->participants()->where('users.id', '!=', $user->getAttribute('id'))->first();
+            UserNotifier::send($recipient, 'offer_received',
+                ['name' => $user->name, 'amount' => $package->price],
+                ['chat_id' => $chat->getAttribute('uuid'), 'service_id' => $service->getAttribute('uuid'), 'package_id' => $package->getAttribute('uuid')],
+                'offer_received:' . $package->getAttribute('uuid'));
 
             DB::commit();
 
