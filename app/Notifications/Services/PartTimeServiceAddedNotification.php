@@ -27,10 +27,10 @@ class PartTimeServiceAddedNotification extends Notification implements ShouldQue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('تمت إضافة الخدمة بدوام جزئي بنجاح')
+            ->subject('تم استلام الخدمة بدوام جزئي وهي قيد المراجعة')
             ->view('team', [
-                'title' => 'الخدمة بدوام جزئي متاحة الآن',
-                'description' => 'أحسنت! تم نشر خدمتك بدوام جزئي بنجاح على معاون. يمكن للعملاء الآن اكتشافك والتعاقد معك للمشاريع المستمرة. استعد لبناء علاقات مهنية طويلة الأمد.',
+                'title' => 'الخدمة قيد المراجعة',
+                'description' => 'شكرًا لك! تم استلام خدمتك بدوام جزئي في معاون وهي الآن قيد المراجعة من قبل فريقنا. سنُعلمك فور اعتمادها ونشرها.',
                 'url' => 'https://moawen.sa/profile',
                 'button_title' => 'عرض خدماتي',
             ]);
