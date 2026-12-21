@@ -524,5 +524,7 @@
     "Email change cancelled": "تم إلغاء تغيير البريد الإلكتروني",
     "Service rejected successfully": "تم رفض الخدمة بنجاح",
     "Device registered": "تم تسجيل الجهاز",
-    "Device removed": "تم حذف الجهاز"
+    "Device removed": "تم حذف الجهاز",
+    "The selected card was not found": "البطاقة المختارة غير موجودة",
+    "Card deleted": "تم حذف البطاقة"
 }

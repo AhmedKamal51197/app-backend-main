@@ -36,4 +36,10 @@ return [
 
     'timeout' => (int) env('TAP_TIMEOUT', 20),
 
+    /*
+     * Saved cards. Turn on only after Tap has enabled "Save Card" on the merchant
+     * account; otherwise Tap does not return a card id and nothing is saved.
+     */
+    'save_cards' => (bool) env('TAP_SAVE_CARDS', false),
+
 ];

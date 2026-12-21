@@ -54,6 +54,7 @@ trait ApiResponse
         'iban', 'swift_code', 'account_number',
         'name', 'user_name', 'title', 'title_ar', 'title_en',
         'about', 'description', 'specialization', 'body', 'deletion_reason',
+        'last_four', 'first_six',
     ];
 
     private static function numericCheck(mixed $value, int|string|null $key = null): mixed

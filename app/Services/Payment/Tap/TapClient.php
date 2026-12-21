@@ -34,6 +34,27 @@ class TapClient
     }
 
     /**
+     * Single-use token (valid ~5 minutes) for charging a saved card.
+     */
+    public function createSavedCardToken(string $customerId, string $cardId): array
+    {
+        return $this->send('post', 'tokens', [
+            'saved_card' => ['card_id' => $cardId, 'customer_id' => $customerId],
+            'client_ip' => (string) (request()->ip() ?? '127.0.0.1'),
+        ]);
+    }
+
+    public function listCards(string $customerId): array
+    {
+        return $this->send('get', 'card/'.rawurlencode($customerId));
+    }
+
+    public function deleteCard(string $customerId, string $cardId): array
+    {
+        return $this->send('delete', 'card/'.rawurlencode($customerId).'/'.rawurlencode($cardId));
+    }
+
+    /**
      * Only reads are retried: retrying a POST could create a second charge or refund.
      */
     private function send(string $method, string $uri, array $payload = []): array
@@ -42,9 +63,11 @@ class TapClient
 
         for ($attempt = 1; ; $attempt++) {
             try {
-                $response = $method === 'get'
-                    ? $this->request()->get($uri)
-                    : $this->request()->post($uri, $payload);
+                $response = match ($method) {
+                    'get' => $this->request()->get($uri),
+                    'delete' => $this->request()->delete($uri),
+                    default => $this->request()->post($uri, $payload),
+                };
 
                 break;
             } catch (ConnectionException $exception) {

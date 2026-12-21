@@ -504,5 +504,7 @@
     "Email change cancelled": "Email change cancelled",
     "Service rejected successfully": "Service rejected successfully",
     "Device registered": "Device registered",
-    "Device removed": "Device removed"
+    "Device removed": "Device removed",
+    "The selected card was not found": "The selected card was not found",
+    "Card deleted": "Card deleted"
 }

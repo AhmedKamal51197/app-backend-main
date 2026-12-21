@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment;
 
+use App\Models\UserPaymentCard;
 use App\Services\Notification\UserNotifier;
 use App\Enums\PaymentGatewaysEnum;
 use App\Models\Order;
@@ -63,20 +64,28 @@ class TapService
         $currency = $this->currency();
         $amountMinor = Money::toMinor($checkout->getAttribute('amount'), $currency);
 
+        // Saved cards: pay with one (card_id) or save the card used now (save_card).
+        $savedCard = $this->requestedSavedCard($user);
+        $saveCard = !$savedCard && $this->shouldSaveCard($user);
+
         $payload = [
             'amount' => Money::toFloat($amountMinor, $currency),
             'currency' => $currency,
             'threeDSecure' => true,
-            'save_card' => false,
+            'save_card' => $saveCard,
             'customer_initiated' => true,
             'description' => 'Moawen checkout '.$checkout->getAttribute('uuid'),
-            'metadata' => ['checkout_uuid' => $checkout->getAttribute('uuid')],
+            'metadata' => array_filter([
+                'checkout_uuid' => $checkout->getAttribute('uuid'),
+                'save_card' => $saveCard ? '1' : null,
+                'saved_card' => $savedCard?->getAttribute('uuid'),
+            ]),
             'reference' => [
                 'transaction' => $checkout->getAttribute('uuid'),
                 'order' => $checkout->getAttribute('uuid'),
                 'idempotent' => $checkout->getAttribute('uuid'),
             ],
-            'customer' => $this->customer($user),
+            'customer' => $this->customer($user, $saveCard),
             'source' => ['id' => 'src_all'],
             'post' => ['url' => $this->webhookUrl()],
             'redirect' => ['url' => $this->returnUrl()],
@@ -86,8 +95,35 @@ class TapService
             $payload['merchant'] = ['id' => $merchantId];
         }
 
+        if ($savedCard) {
+            // A saved card is charged through a fresh single-use token; 3-D Secure
+            // stays on, so the customer may still confirm with the bank.
+            $token = $this->client->createSavedCardToken($savedCard->tap_customer_id, $savedCard->tap_card_id);
+            if (empty($token['id'])) {
+                throw new TapException('Tap did not return a token for the saved card.');
+            }
+            $payload['source'] = ['id' => $token['id']];
+            $payload['customer'] = ['id' => $savedCard->tap_customer_id];
+            if ($savedCard->payment_agreement_id) {
+                $payload['payment_agreement'] = ['id' => $savedCard->payment_agreement_id];
+            }
+        }
+
         $charge = $this->client->createCharge($payload);
         $url = data_get($charge, 'transaction.url');
+
+        // A saved card can be captured straight away (no bank confirmation page):
+        // fulfil now and send the app to the normal return page.
+        if (! empty($charge['id']) && (! is_string($url) || $url === '')
+            && strtoupper((string) ($charge['status'] ?? '')) === self::CHARGE_CAPTURED) {
+            $checkout->update([
+                'gateway_reference' => $charge['id'],
+                'gateway_status' => self::CHARGE_CAPTURED,
+                'currency' => $currency,
+            ]);
+            $this->syncCharge($charge['id']);
+            $url = $this->returnUrl().(str_contains($this->returnUrl(), '?') ? '&' : '?').'tap_id='.rawurlencode($charge['id']);
+        }
 
         if (empty($charge['id']) || ! is_string($url) || $url === '') {
             throw new TapException('Tap did not return a payment page URL.');
@@ -165,6 +201,8 @@ class TapService
                 ]);
 
                 $this->fulfil($checkout);
+
+                $this->rememberCard($checkout, $charge);
 
                 $checkout->setAttribute('is_processed', true);
                 $checkout->setAttribute('paid_at', now());
@@ -393,16 +431,198 @@ class TapService
             ->where('refundable_id', $checkout->getKey());
     }
 
-    private function customer(User $user): array
+    private function customer(User $user, bool $withPhone = false): array
     {
         $name = trim((string) $user->getAttribute('name')) ?: 'Customer';
         $parts = preg_split('/\s+/u', $name, 2);
 
         return array_filter([
+            // Reusing Tap's customer keeps every saved card of the user together.
+            'id' => $user->getAttribute('tap_customer_id') ?: null,
             'first_name' => $parts[0],
             'last_name' => $parts[1] ?? null,
             'email' => $user->getAttribute('email'),
+            // Tap needs a phone number to save a card.
+            'phone' => $withPhone ? $this->customerPhone($user) : null,
         ]);
+    }
+
+    // ------------------------------------------------------------------ saved cards
+
+    public function savedCardsEnabled(): bool
+    {
+        return (bool) config('tap.save_cards');
+    }
+
+    /**
+     * The saved card chosen for this payment (request `card_id`), if any.
+     *
+     * @throws TapException
+     */
+    private function requestedSavedCard(User $user): ?UserPaymentCard
+    {
+        $cardId = trim((string) request()->input('card_id', ''));
+        if ($cardId === '' || ! $this->savedCardsEnabled()) {
+            return null;
+        }
+
+        $card = UserPaymentCard::query()
+            ->where('uuid', $cardId)
+            ->where('user_id', $user->getAttribute('id'))
+            ->first();
+
+        if (! $card) {
+            throw new TapException(__('The selected card was not found'));
+        }
+
+        return $card;
+    }
+
+    /**
+     * Save the card used now? Default yes when the feature is on; the app can send
+     * save_card=0 to opt out. A phone number is required by Tap.
+     */
+    private function shouldSaveCard(User $user): bool
+    {
+        if (! $this->savedCardsEnabled()) {
+            return false;
+        }
+
+        $wanted = filter_var(request()->input('save_card', true), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+        return $wanted !== false && $this->customerPhone($user) !== null;
+    }
+
+    /**
+     * {country_code, number} for Tap from the user's mobile and country.
+     */
+    private function customerPhone(User $user): ?array
+    {
+        $mobile = preg_replace('/\D+/', '', (string) $user->getAttribute('mobile'));
+        if ($mobile === null || strlen($mobile) < 6) {
+            return null;
+        }
+
+        $raw = trim((string) $user->getAttribute('mobile'));
+        $countryCode = preg_replace('/\D+/', '', (string) ($user->country?->phone_code ?? '')) ?: '966';
+
+        if (str_starts_with($raw, '+') || str_starts_with($mobile, '00')) {
+            $mobile = ltrim(preg_replace('/^00/', '', $mobile), '0');
+            if (str_starts_with($mobile, $countryCode)) {
+                $mobile = substr($mobile, strlen($countryCode));
+            } elseif (str_starts_with($mobile, '966')) {
+                [$countryCode, $mobile] = ['966', substr($mobile, 3)];
+            }
+        } elseif (str_starts_with($mobile, $countryCode) && strlen($mobile) > 10) {
+            $mobile = substr($mobile, strlen($countryCode));
+        }
+
+        $mobile = ltrim($mobile, '0');
+
+        return strlen($mobile) >= 6 ? ['country_code' => $countryCode, 'number' => $mobile] : null;
+    }
+
+    /**
+     * After a captured charge: keep Tap's customer id, and save the card when the
+     * customer asked for it (or update the saved card that was used).
+     * Never breaks the payment: any problem is only logged.
+     */
+    private function rememberCard(PaymentGatewayCheckout $checkout, array $charge): void
+    {
+        try {
+            $user = $checkout->user;
+            $customerId = (string) data_get($charge, 'customer.id', '');
+            if (! $user || $customerId === '') {
+                return;
+            }
+
+            if ($user->getAttribute('tap_customer_id') !== $customerId) {
+                $user->forceFill(['tap_customer_id' => $customerId])->saveQuietly();
+            }
+
+            if ($usedCard = data_get($charge, 'metadata.saved_card')) {
+                UserPaymentCard::query()->where('uuid', $usedCard)->update(['last_used_at' => now()]);
+
+                return;
+            }
+
+            if (! $this->savedCardsEnabled() || (string) data_get($charge, 'metadata.save_card') !== '1') {
+                return;
+            }
+
+            $contract = data_get($charge, 'payment_agreement.contract.id');
+            $cardId = (string) (data_get($charge, 'card.id')
+                ?: (is_string($contract) && str_starts_with($contract, 'card_') ? $contract : ''));
+
+            if ($cardId === '') {
+                Log::info('Tap did not return a saved card id (is Save Card enabled on the Tap account?)', ['charge' => $charge['id'] ?? null]);
+
+                return;
+            }
+
+            $details = [
+                'brand' => data_get($charge, 'card.brand') ?: data_get($charge, 'card.scheme'),
+                'first_six' => data_get($charge, 'card.first_six'),
+                'last_four' => data_get($charge, 'card.last_four'),
+                'exp_month' => data_get($charge, 'card.exp_month'),
+                'exp_year' => data_get($charge, 'card.exp_year'),
+                'fingerprint' => data_get($charge, 'card.fingerprint'),
+            ];
+
+            // The charge does not always carry the expiry / fingerprint: read them from the card list.
+            if (! $details['exp_month'] || ! $details['fingerprint']) {
+                try {
+                    $listed = collect(data_get($this->client->listCards($customerId), 'data', []))->firstWhere('id', $cardId);
+                    if (is_array($listed)) {
+                        $details['brand'] = $details['brand'] ?: ($listed['brand'] ?? null);
+                        $details['first_six'] = $details['first_six'] ?: ($listed['bin'] ?? $listed['first_six'] ?? null);
+                        $details['last_four'] = $details['last_four'] ?: ($listed['last4'] ?? $listed['last_four'] ?? null);
+                        $details['exp_month'] = $details['exp_month'] ?: ($listed['exp_month'] ?? null);
+                        $details['exp_year'] = $details['exp_year'] ?: ($listed['exp_year'] ?? null);
+                        $details['fingerprint'] = $details['fingerprint'] ?: ($listed['fingerprint'] ?? null);
+                    }
+                } catch (\Throwable $exception) {
+                    // display details are optional
+                }
+            }
+
+            $values = array_merge(array_filter($details, fn ($v) => $v !== null && $v !== ''), [
+                'user_id' => $user->getAttribute('id'),
+                'tap_customer_id' => $customerId,
+                'tap_card_id' => $cardId,
+                'payment_agreement_id' => data_get($charge, 'payment_agreement.id'),
+                'last_used_at' => now(),
+            ]);
+            $values['first_six'] = isset($values['first_six']) ? substr((string) $values['first_six'], 0, 6) : null;
+            $values['last_four'] = isset($values['last_four']) ? substr((string) $values['last_four'], -4) : null;
+
+            // The same physical card saved again replaces the old row instead of duplicating it.
+            $existing = UserPaymentCard::query()->where('tap_card_id', $cardId)->first()
+                ?? (! empty($values['fingerprint'])
+                    ? UserPaymentCard::query()->where('user_id', $user->getAttribute('id'))->where('fingerprint', $values['fingerprint'])->first()
+                    : null);
+
+            $existing ? $existing->update($values) : UserPaymentCard::create($values);
+        } catch (\Throwable $exception) {
+            Log::warning('Could not save the Tap card', ['charge' => $charge['id'] ?? null, 'error' => $exception->getMessage()]);
+        }
+    }
+
+    /**
+     * Remove a saved card at Tap and here.
+     */
+    public function deleteSavedCard(UserPaymentCard $card): void
+    {
+        try {
+            $this->client->deleteCard($card->tap_customer_id, $card->tap_card_id);
+        } catch (TapException $exception) {
+            // already gone at Tap (404) is fine; anything else is logged, the card is still removed here
+            if ($exception->getCode() !== 404) {
+                Log::warning('Tap card delete failed', ['card' => $card->getAttribute('uuid'), 'error' => $exception->getMessage()]);
+            }
+        }
+
+        $card->delete();
     }
 
     private function checkoutCurrency(PaymentGatewayCheckout $checkout): string

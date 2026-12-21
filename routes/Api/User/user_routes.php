@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Dashboard\DashboardController;
 use App\Http\Controllers\Api\User\AccountDeletionController;
 use App\Http\Controllers\Api\User\EmailChangeController;
 use App\Http\Controllers\Api\User\NotificationController;
+use App\Http\Controllers\Api\User\PaymentCardController;
 use App\Http\Controllers\Api\User\UserController;
 use App\Http\Controllers\Api\UserCategory\UserCategoryController;
 use App\Http\Controllers\Api\UserCertificate\UserCertificateController;
@@ -25,6 +26,10 @@ Route::prefix('user')->middleware('auth:api')->group(function () {
     Route::post('/devices', [NotificationController::class, 'registerDevice'])->middleware('throttle:30,1');
     Route::delete('/devices', [NotificationController::class, 'removeDevice']);
     Route::post('/devices/remove', [NotificationController::class, 'removeDevice']);
+    // Cards saved at Tap (saved while paying; pay with one by sending card_id to a checkout).
+    Route::get('/payment-cards', [PaymentCardController::class, 'index']);
+    Route::delete('/payment-cards/{card}', [PaymentCardController::class, 'destroy']);
+    Route::post('/payment-cards/{card}/delete', [PaymentCardController::class, 'destroy']);
     // Email change started from edit/profile: confirm the code sent to the new email.
     Route::prefix('email')->middleware('throttle:20,1')->group(function () {
         Route::post('/confirm', [EmailChangeController::class, 'confirm']);
