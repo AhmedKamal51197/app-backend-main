@@ -515,5 +515,11 @@
     "This account has been deleted": "هذا الحساب محذوف",
     "Specialization must be at least 2 characters": "التخصص يجب أن يكون حرفين على الأقل",
     "Specialization must not exceed 100 characters": "التخصص يجب ألا يتجاوز 100 حرف",
-    "OTP sent to your email": "تم إرسال رمز التحقق إلى بريدك"
+    "OTP sent to your email": "تم إرسال رمز التحقق إلى بريدك",
+    "Email is invalid": "البريد الإلكتروني غير صالح",
+    "Mobile number is invalid": "رقم الجوال غير صالح",
+    "We sent a code to your new email, confirm it to finish the change": "أرسلنا رمزًا إلى بريدك الجديد، أكّده لإتمام التغيير",
+    "There is no email change waiting for confirmation": "لا يوجد تغيير بريد بانتظار التأكيد",
+    "Email changed successfully": "تم تغيير البريد الإلكتروني بنجاح",
+    "Email change cancelled": "تم إلغاء تغيير البريد الإلكتروني"
 }

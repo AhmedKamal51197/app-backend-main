@@ -86,6 +86,10 @@ class UserService
                 'name' => $data['name'] ?? $user->getAttribute('name'),
                 'about' => $data['about'] ?? $user->getAttribute('about'),
                 'username' => $data['username'] ?? $user->getAttribute('username'),
+                'mobile' => !empty($data['mobile']) ? $data['mobile'] : $user->getAttribute('mobile'),
+                'country_id' => !empty($data['country_id'])
+                    ? \App\Models\Country::where('uuid', $data['country_id'])->value('id')
+                    : $user->getAttribute('country_id'),
                 // Sent empty = cleared; not sent = kept.
                 'specialization' => array_key_exists('specialization', $data)
                     ? ($data['specialization'] !== null ? trim($data['specialization']) : null)
@@ -98,7 +102,7 @@ class UserService
 
             DB::commit();
 
-            return $user->load('avatar');
+            return $user->load(['avatar', 'country']);
 
         } catch (Exception $exception) {
             DB::rollBack();

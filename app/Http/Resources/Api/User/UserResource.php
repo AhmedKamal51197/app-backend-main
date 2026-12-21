@@ -38,7 +38,10 @@ class UserResource extends JsonResource
             'specialization' => $this->resource->specializationTitle(),
             'specialization_own' => $this->specialization,
             'email' => $this->email,
-            'mobile' => $this->mobile,
+            'mobile' => $this->mobile !== null ? (string) $this->mobile : null,
+            // New email waiting for its code (the current `email` stays until confirmed).
+            'pending_email' => $this->pending_email,
+            'country_id' => $this->country?->uuid,
             'kyc_verified' => $this->isKycVerified(),
             'is_active' => true,
             'status' => $this->status,

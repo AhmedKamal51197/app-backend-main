@@ -40,7 +40,47 @@ trait ApiResponse
             $response['data'] = $data;
         }
 
-        return response()->json($response, $code, [], JSON_NUMERIC_CHECK | JSON_UNESCAPED_SLASHES);
+        // Same as JSON_NUMERIC_CHECK (numeric strings become numbers), except for
+        // text fields where digits must stay text: a phone "0501234567" would
+        // otherwise lose its leading zero, a username "123" would become a number.
+        $plain = json_decode(json_encode($response, JSON_UNESCAPED_SLASHES));
+
+        return response()->json(self::numericCheck($plain), $code, [], JSON_UNESCAPED_SLASHES);
+    }
+
+    /** Keys whose values are always text, even when they look like a number. */
+    private const TEXT_KEYS = [
+        'mobile', 'phone', 'username', 'email', 'pending_email', 'otp',
+        'iban', 'swift_code', 'account_number',
+        'name', 'user_name', 'title', 'title_ar', 'title_en',
+        'about', 'description', 'specialization', 'body', 'deletion_reason',
+    ];
+
+    private static function numericCheck(mixed $value, int|string|null $key = null): mixed
+    {
+        if (is_array($value)) {
+            foreach ($value as $k => $item) {
+                $value[$k] = self::numericCheck($item, $k);
+            }
+
+            return $value;
+        }
+
+        // Objects stay objects (an empty {} must not turn into []).
+        if ($value instanceof \stdClass) {
+            foreach (get_object_vars($value) as $k => $item) {
+                $value->{$k} = self::numericCheck($item, $k);
+            }
+
+            return $value;
+        }
+
+        if (is_string($value) && is_numeric($value)
+            && !(is_string($key) && in_array($key, self::TEXT_KEYS, true))) {
+            return $value + 0;
+        }
+
+        return $value;
     }
 
     /**

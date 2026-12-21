@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\User;
 
+use App\Exceptions\OtpException;
 use App\Http\Controllers\Api\BaseApiController;
+use App\Services\User\EmailChangeService;
 use App\Http\Requests\Api\User\ChangeAvatarRequest;
 use App\Http\Requests\Api\User\ChangePasswordRequest;
 use App\Http\Requests\Api\User\EditProfileRequest;
@@ -105,9 +107,21 @@ class UserController extends BaseApiController
      */
     public function editProfile(EditProfileRequest $request): JsonResponse
     {
-        $user = $this->service->editProfile(request()->user(), $request->validated());
+        $data = $request->validated();
+        $user = $this->service->editProfile(request()->user(), $data);
+        $message = '';
 
-        return $this->jsonSuccess(UserResource::make($user));
+        // A different email is not saved yet: a code goes to the new address first.
+        if (!empty($data['email']) && $data['email'] !== mb_strtolower((string) $user->getAttribute('email'))) {
+            try {
+                app(EmailChangeService::class)->request($user, $data['email']);
+                $message = __('We sent a code to your new email, confirm it to finish the change');
+            } catch (OtpException $exception) {
+                return $this->jsonErrorWithData($exception->getMessage(), $exception->data(), $exception->getCode());
+            }
+        }
+
+        return $this->jsonSuccess(UserResource::make($user->fresh(['avatar', 'country'])), $message);
     }
 
     /**

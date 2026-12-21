@@ -20,6 +20,8 @@ trait RequestFailedValidationJsonResponse
             response()->json([
                 'error' => true,
                 'message' => $validator->errors()->first(),
+                // Every field with its messages, e.g. { "email": ["..."] }.
+                'errors' => $validator->errors()->toArray(),
             ], Response::HTTP_UNPROCESSABLE_ENTITY)
         );
     }

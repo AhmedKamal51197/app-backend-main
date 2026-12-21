@@ -72,6 +72,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'two_factor_recovery_codes',
         'two_factor_secret',
         'email_verification_otp',
+        'pending_email_otp_hash',
     ];
 
     /**

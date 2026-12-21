@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Dashboard\DashboardController;
 use App\Http\Controllers\Api\User\AccountDeletionController;
+use App\Http\Controllers\Api\User\EmailChangeController;
 use App\Http\Controllers\Api\User\UserController;
 use App\Http\Controllers\Api\UserCategory\UserCategoryController;
 use App\Http\Controllers\Api\UserCertificate\UserCertificateController;
@@ -16,6 +17,12 @@ Route::prefix('user')->middleware('auth:api')->group(function () {
     Route::delete('/account', [AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1');
 
     Route::get('/profile', [UserController::class, 'profile']);
+    // Email change started from edit/profile: confirm the code sent to the new email.
+    Route::prefix('email')->middleware('throttle:20,1')->group(function () {
+        Route::post('/confirm', [EmailChangeController::class, 'confirm']);
+        Route::post('/resend', [EmailChangeController::class, 'resend']);
+        Route::post('/cancel', [EmailChangeController::class, 'cancel']);
+    });
     Route::post('/edit/avatar', [UserController::class, 'changeProfilePicture']);
     Route::post('/change/password', [UserController::class, 'editPassword']);
     Route::post('/edit/profile', [UserController::class, 'editProfile']);

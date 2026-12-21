@@ -495,5 +495,11 @@
     "This account has been deleted": "This account has been deleted",
     "Specialization must be at least 2 characters": "Specialization must be at least 2 characters",
     "Specialization must not exceed 100 characters": "Specialization must not exceed 100 characters",
-    "OTP sent to your email": "OTP sent to your email"
+    "OTP sent to your email": "OTP sent to your email",
+    "Email is invalid": "Email is invalid",
+    "Mobile number is invalid": "Mobile number is invalid",
+    "We sent a code to your new email, confirm it to finish the change": "We sent a code to your new email, confirm it to finish the change",
+    "There is no email change waiting for confirmation": "There is no email change waiting for confirmation",
+    "Email changed successfully": "Email changed successfully",
+    "Email change cancelled": "Email change cancelled"
 }

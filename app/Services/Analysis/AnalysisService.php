@@ -33,6 +33,9 @@ class AnalysisService
         return [
             'total_users' => $this->getTotalUsers(),
             'users_by_role' => $this->getUsersByRole(),
+            // Fixed keys for the cards: providers + seekers + admins = total_users.
+            'users_by_type' => $this->getUsersByType(),
+            'total_admins' => $this->getUsersByType()['admins'],
             'total_orders' => $this->getTotalOrders(),
             'orders_status' => $this->getOrdersByStatus(),
             'total_revenue' => $this->getTotalRevenue(),
@@ -44,6 +47,8 @@ class AnalysisService
             'projects_analytics' => $this->adminProjectService->getAnalytics('monthly'),
             'services_analytics' => $this->adminServiceService->getAnalytics('monthly'),
             'orders_analytics' => $this->adminOrderService->getAnalytics('monthly'),
+            // Every dispute (service or project order) in one place, including resolved ones.
+            'disputes' => $this->getDisputes(),
         ];
     }
 
@@ -69,6 +74,55 @@ class AnalysisService
             ->groupBy(fn ($user) => $user->roles->first()?->name ?? 'No Role')
             ->map->count()
             ->toArray();
+    }
+
+    /**
+     * Users split into providers, seekers and dashboard users (admins and
+     * every other dashboard role).
+     */
+    public function getUsersByType(): array
+    {
+        static $cached = null;
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $byRole = fn (string $name) => User::whereHas('roles', fn ($q) => $q->where('name', $name))->count();
+        $admins = User::whereHas('roles', fn ($q) => $q->where('allowed_user', false))->count();
+
+        return $cached = [
+            'providers' => $byRole('provider'),
+            'seekers' => $byRole('seeker'),
+            'admins' => $admins,
+        ];
+    }
+
+    /**
+     * Disputes: orders (from services and from projects) that were ever disputed.
+     * A resolved dispute keeps disputed_at, so it still counts in `total`.
+     */
+    public function getDisputes(): array
+    {
+        $disputed = fn () => Order::query()->where(function ($q) {
+            $q->whereNotNull('disputed_at')
+                ->orWhere('status', \App\Enums\OrderStatusEnum::DISPUTED->value);
+        });
+
+        $open = (clone $disputed())->where('status', \App\Enums\OrderStatusEnum::DISPUTED->value)->count();
+        $total = $disputed()->count();
+
+        return [
+            'total' => $total,
+            'open' => $open,
+            'resolved' => $total - $open,
+            'from_services' => $disputed()->where('orderable_type', \App\Models\ServicePackage::class)->count(),
+            'from_projects' => $disputed()->where('orderable_type', \App\Models\Project::class)->count(),
+            'resolved_by_status' => $disputed()
+                ->where('status', '!=', \App\Enums\OrderStatusEnum::DISPUTED->value)
+                ->select('status', DB::raw('count(*) as total'))
+                ->groupBy('status')
+                ->pluck('total', 'status'),
+        ];
     }
 
     /**
