@@ -29,7 +29,8 @@ class ProposalService
     public function index(User $user, int $perPage): LengthAwarePaginator
     {
         return Proposal::query()
-            ->with(['attachments'])
+            // the project lets the app open the project details (project.id)
+            ->with(['attachments', 'project.category', 'project.subCategory', 'project.user'])
             ->where('user_id', $user->id)
             ->orderByDesc('created_at')
             ->paginate($perPage);

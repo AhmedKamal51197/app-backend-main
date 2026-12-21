@@ -21,6 +21,10 @@ class ProposalResource extends JsonResource
     {
         return [
             'id' => $this->uuid,
+            // The project this proposal belongs to: use it (not `id`) to open the project details.
+            'project_id' => $this->relationLoaded('project')
+                ? $this->project?->uuid
+                : \App\Models\Project::query()->whereKey($this->project_id)->value('uuid'),
             'description' => $this->description,
             'status' => $this->status,
             'price' => $this->price,

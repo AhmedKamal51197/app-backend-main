@@ -74,7 +74,7 @@ class ProposalController extends Controller
     {
         $this->authorize('own', $proposal);
 
-        $proposal->load(['attachments']);
+        $proposal->load(['attachments', 'project.category', 'project.subCategory', 'project.user']);
 
         return $this->jsonSuccess(
             ProposalResource::make($proposal)
