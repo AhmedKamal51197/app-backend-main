@@ -153,7 +153,11 @@ class Service extends Model
      */
     public function averageRate(): float
     {
-        return round($this->rates()->avg('rate') ?? 0, 2);
+        if ($this->getAttribute('rates_avg_value') !== null || array_key_exists('rates_avg_value', $this->attributes)) {
+            return round((float) $this->getAttribute('rates_avg_value'), 2);
+        }
+
+        return round($this->ratesQuery()->avg('rate') ?? 0, 2);
     }
 
     /**
@@ -163,7 +167,40 @@ class Service extends Model
      */
     public function ratingsCount(): int
     {
-        return $this->rates()->count();
+        if (array_key_exists('rates_count_value', $this->attributes)) {
+            return (int) $this->getAttribute('rates_count_value');
+        }
+
+        return $this->ratesQuery()->count();
+    }
+
+    /**
+     * Ratings of this service: rates on orders of any of its packages.
+     * (Orders point to a package, not to the service, so rates() below — matching
+     * the order to the service id — counted ratings of unrelated services.)
+     */
+    public function ratesQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return Rate::query()->whereHas('order', fn ($query) => $query
+            ->where('orderable_type', ServicePackage::class)
+            ->whereIn('orderable_id', ServicePackage::query()->select('id')->where('service_id', $this->getKey())));
+    }
+
+    /**
+     * Adds rates_avg_value / rates_count_value to a services query (one query for a whole list).
+     */
+    public function scopeWithRating(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        $base = fn () => Rate::query()
+            ->join('orders', 'orders.id', '=', 'rates.order_id')
+            ->join('service_packages', 'service_packages.id', '=', 'orders.orderable_id')
+            ->where('orders.orderable_type', ServicePackage::class)
+            ->whereNull('rates.deleted_at')
+            ->whereColumn('service_packages.service_id', 'services.id');
+
+        return $query
+            ->selectSub($base()->selectRaw('avg(rates.rate)'), 'rates_avg_value')
+            ->selectSub($base()->selectRaw('count(*)'), 'rates_count_value');
     }
 
     /**

@@ -84,7 +84,8 @@ class ServiceService
      */
     public function indexByUserInterests(?User $user, int $limit, int $page): LengthAwarePaginator
     {
-        $query = Service::query()->with(['user', 'category', 'subCategory', 'attachments', 'packages', 'skills', 'skills.skill']);
+        $query = Service::query()->select('services.*')->withRating()
+            ->with(['user' => fn ($q) => $q->withCount('publishedServices'), 'user.avatar', 'user.roles', 'category', 'subCategory', 'attachments', 'packages', 'skills', 'skills.skill']);
 
         // Guests have no interests: they get the approved services (same fallback).
         $userCategoryIds = collect([$user?->category_id])->filter();

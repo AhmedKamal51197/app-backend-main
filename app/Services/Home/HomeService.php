@@ -29,7 +29,9 @@ class HomeService
     public function oneTimeServices(int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
         return Service::query()
-            ->with(['attachments', 'category', 'subCategory', 'skills', 'skills.skill', 'packages', 'user'])
+            ->select('services.*')
+            ->withRating()
+            ->with(['attachments', 'category', 'subCategory', 'skills', 'skills.skill', 'packages', 'user' => fn ($q) => $q->withCount('publishedServices'), 'user.avatar', 'user.roles'])
             ->whereHas('user', function ($query) {
                 $query->where('status', UserStatusEnum::ACTIVE->value)
                     ->whereHas('kycs', function ($query) {
@@ -37,6 +39,9 @@ class HomeService
                     });
             })
             ->where('hidden', '=', false)
+            ->where('is_enabled', '=', true)
+            // private custom offers are not public services
+            ->where('custom_offer', '=', false)
             ->where('is_approved', '=', true)
             ->where('type', '=', ServiceTypeEnum::ONE_TIME->value)
             ->orderByDesc('created_at')
@@ -53,7 +58,9 @@ class HomeService
     public function partTimeServices(int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
         return Service::query()
-            ->with(['attachments', 'category', 'subCategory', 'skills', 'skills.skill', 'packages', 'user'])
+            ->select('services.*')
+            ->withRating()
+            ->with(['attachments', 'category', 'subCategory', 'skills', 'skills.skill', 'packages', 'user' => fn ($q) => $q->withCount('publishedServices'), 'user.avatar', 'user.roles'])
             ->where('type', '=', ServiceTypeEnum::PART_TIME->value)
             ->whereHas('user', function ($query) {
                 $query->where('status', UserStatusEnum::ACTIVE->value)
