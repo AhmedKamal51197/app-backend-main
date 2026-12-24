@@ -11,6 +11,7 @@ Route::prefix('projects')->middleware('auth:api')->group(function () {
         Route::get('/', [ProjectController::class, 'show']);
         Route::post('/publish', [ProjectController::class, 'publish']);
         Route::post('/cancel', [ProjectController::class, 'cancel']);
+        Route::post('/cancel/withdraw', [ProjectController::class, 'withdrawCancel']);
         Route::post('/complete', [ProjectController::class, 'complete']);
         Route::prefix('/proposals/{proposal}')->group(function () {
             Route::post('/accept', [ProjectController::class, 'acceptProposal']);

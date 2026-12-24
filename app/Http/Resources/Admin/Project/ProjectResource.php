@@ -50,6 +50,8 @@ class ProjectResource extends JsonResource
             'proposals' => ProposalResource::collection($this->whenLoaded('proposals')),
             'proposals_count' => $this->proposals_count ?? $this->whenLoaded('proposals', fn() => $this->proposals->count()),
             'cancellation_reason' => $this->cancellation_reason,
+            // who asked to cancel, and whether the admin decided yet (null = no request)
+            'cancellation' => $this->cancellationInfo($request->user()),
             'cancelled_at' => $this->cancelled_at?->format('Y-m-d H:i:s'),
             'cancelled_at_iso' => $this->cancelled_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->format('Y-m-d H:i:s'),

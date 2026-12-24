@@ -490,7 +490,7 @@ class OrderService
      */
     public function isSeeker(User $user, Order $order): bool
     {
-        if ($order->getAttribute('seeker_id') === $user->getAttribute('id')) {
+        if ((int) $order->getAttribute('seeker_id') === (int) $user->getAttribute('id')) {
             return true;
         }
         return false;
@@ -506,7 +506,7 @@ class OrderService
      */
     public function isProvider(User $user, Order $order): bool
     {
-        if ($order->getAttribute('provider_id') === $user->getAttribute('id')) {
+        if ((int) $order->getAttribute('provider_id') === (int) $user->getAttribute('id')) {
             return true;
         }
 
@@ -560,6 +560,58 @@ class OrderService
 
             DB::commit();
 
+        } catch (Exception $exception) {
+            DB::rollBack();
+            event(new LogExceptionEvent($exception));
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * The requester takes back a cancel request the admin hasn't decided yet:
+     * the order and its project go back to in progress, the pending refund request is removed.
+     *
+     * @throws Exception
+     */
+    public function withdrawCancel(Order $order, User $user): Order
+    {
+        if ($order->status !== OrderStatusEnum::CANCEL_PENDING->value) {
+            throw new Exception(__('There is no cancellation request to withdraw'));
+        }
+
+        $role = $this->isSeeker($user, $order) ? 'seeker' : ($this->isProvider($user, $order) ? 'provider' : null);
+        if ($role === null || ($order->cancelled_by && $order->cancelled_by !== $role)) {
+            throw new Exception(__('Only the person who requested the cancellation can withdraw it'));
+        }
+
+        DB::beginTransaction();
+        try {
+            $order->update([
+                'status' => OrderStatusEnum::IN_PROGRESS->value,
+                'cancellation_reason' => null,
+                'cancelled_by' => null,
+                'disputed_by' => null,
+            ]);
+
+            RefundRequest::query()
+                ->where('refundable_type', Order::class)
+                ->where('refundable_id', $order->id)
+                ->where('status', RefundRequestStatusEnum::PENDING->value)
+                ->delete();
+
+            if ($order->orderable instanceof Project) {
+                $order->orderable->update([
+                    'status' => \App\Enums\ProjectStatusEnum::IN_PROGRESS->value,
+                    'cancellation_reason' => null,
+                    'cancelled_at' => null,
+                ]);
+                $order->orderable->selectedProposal?->update(['status' => ProposalStatusEnum::IN_PROGRESS]);
+            }
+
+            DB::commit();
+
+            return $order->fresh();
         } catch (Exception $exception) {
             DB::rollBack();
             event(new LogExceptionEvent($exception));

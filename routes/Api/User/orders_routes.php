@@ -24,6 +24,7 @@ Route::prefix('orders')->middleware('auth:api')->group(callback: function () {
         Route::post('/approve', ApproveOrderController::class);
         Route::post('/reject', RejectOrderController::class);
         Route::post('/cancel-request', RequestCancelOrderController::class);
+        Route::post('/cancel-request/withdraw', [\App\Http\Controllers\Api\Order\OrderController::class, 'withdrawCancel']);
         Route::post('/dispute', DisputeOrderController::class);
         Route::post('/request-revision', RequestRevisionOrderController::class);
         Route::post('/release-request', RequestReleaseOrderController::class);

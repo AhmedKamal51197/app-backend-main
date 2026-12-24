@@ -196,6 +196,14 @@ class AdminProjectService
             throw new Exception(__('Can only approve cancellation for pending cancellation projects'));
         }
 
+        // Paid project: the request lives on its order (order cancelled, refund goes on to processing).
+        if ($order = $this->pendingCancelOrder($project)) {
+            app(\App\Services\Order\AdminOrderService::class)->approveCancellation($order);
+            $project->update(['cancelled_at' => $project->cancelled_at ?? now()]);
+
+            return $project->fresh(['attachments', 'proposals.attachments', 'selectedProposal.attachments', 'category', 'subCategory']);
+        }
+
         DB::beginTransaction();
         try {
             $project->update([
@@ -239,6 +247,12 @@ class AdminProjectService
             throw new Exception(__('Can only reject cancellation for pending cancellation projects'));
         }
 
+        if ($order = $this->pendingCancelOrder($project)) {
+            app(\App\Services\Order\AdminOrderService::class)->rejectCancellation($order);
+
+            return $project->fresh(['attachments', 'proposals.attachments', 'selectedProposal.attachments', 'category', 'subCategory']);
+        }
+
         DB::beginTransaction();
         try {
             $previousStatus = $project->selectedProposal ? ProjectStatusEnum::IN_PROGRESS->value : ProjectStatusEnum::PENDING->value;
@@ -269,6 +283,14 @@ class AdminProjectService
 
             throw $exception;
         }
+    }
+
+    /**
+     * The paid order whose cancel request is waiting for the admin, if any.
+     */
+    private function pendingCancelOrder(Project $project): ?\App\Models\Order
+    {
+        return $project->orders()->where('status', \App\Enums\OrderStatusEnum::CANCEL_PENDING->value)->latest('id')->first();
     }
 
     /**

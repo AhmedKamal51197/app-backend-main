@@ -355,6 +355,13 @@ class AdminOrderService
                 'status' => OrderStatusEnum::IN_PROGRESS->value
             ]);
 
+            // The refund asked with the cancellation will not happen.
+            \App\Models\RefundRequest::query()
+                ->where('refundable_type', Order::class)
+                ->where('refundable_id', $order->id)
+                ->where('status', \App\Enums\RefundRequestStatusEnum::PENDING->value)
+                ->update(['status' => \App\Enums\RefundRequestStatusEnum::REJECTED->value, 'reason' => __('Cancellation request rejected')]);
+
             if ($order->orderable instanceof Project) {
 
                 $order->orderable->update([

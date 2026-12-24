@@ -145,7 +145,22 @@ class ProjectController extends Controller
 
         $project = $this->service->cancel($project, $request->validated());
 
-        return $this->jsonSuccess(ProjectResource::make($project), __('Project cancelled successfully'));
+        // Only a request: the admin team reviews it before the project is cancelled.
+        return $this->jsonSuccess(ProjectResource::make($project), __('Your cancellation request was sent and is under review by the admin team'));
+    }
+
+    /**
+     * Withdraw the cancellation request (before the admin decides).
+     */
+    public function withdrawCancel(Project $project): JsonResponse
+    {
+        try {
+            $project = $this->service->withdrawCancel($project, request()->user());
+        } catch (\Exception $exception) {
+            return $this->jsonError($exception->getMessage());
+        }
+
+        return $this->jsonSuccess(ProjectResource::make($project), __('Cancellation request withdrawn'));
     }
 
     /**

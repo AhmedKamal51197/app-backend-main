@@ -182,6 +182,36 @@ class ProjectService
     }
 
     /**
+     * The client takes back the cancel request (admin hasn't decided yet): the project goes
+     * back to how it was. A paid project's request lives on its order, so it goes through the order.
+     *
+     * @throws Exception
+     */
+    public function withdrawCancel(Project $project, User $user): Project
+    {
+        if ($project->status !== ProjectStatusEnum::CANCEL_PENDING->value) {
+            throw new Exception(__('There is no cancellation request to withdraw'));
+        }
+
+        $order = $project->orders()->where('status', \App\Enums\OrderStatusEnum::CANCEL_PENDING->value)->latest('id')->first();
+        if ($order) {
+            app(\App\Services\Order\OrderService::class)->withdrawCancel($order, $user);
+        } else {
+            if ((int) $project->user_id !== (int) $user->id) {
+                throw new Exception(__('Only the person who requested the cancellation can withdraw it'));
+            }
+            $project->update([
+                'status' => $project->selectedProposal ? ProjectStatusEnum::IN_PROGRESS->value : ProjectStatusEnum::PENDING->value,
+                'cancellation_reason' => null,
+                'cancelled_at' => null,
+            ]);
+            $project->selectedProposal?->update(['status' => ProposalStatusEnum::IN_PROGRESS]);
+        }
+
+        return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);
+    }
+
+    /**
      * Complete project
      *
      * @param Project $project

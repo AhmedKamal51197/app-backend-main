@@ -110,6 +110,43 @@ class Project extends Model
     }
 
     /**
+     * The cancellation request on this project, for the app and the dashboard
+     * (null when nobody asked to cancel it).
+     *
+     * state: pending (waiting for the admin) | approved (cancelled)
+     * requested_by: client | freelancer (an unpaid project can only be cancelled by its owner)
+     */
+    public function cancellationInfo(?User $viewer = null): ?array
+    {
+        $state = match ($this->status) {
+            \App\Enums\ProjectStatusEnum::CANCEL_PENDING->value => 'pending',
+            \App\Enums\ProjectStatusEnum::CANCELLED->value => 'approved',
+            default => null,
+        };
+        if ($state === null) {
+            return null;
+        }
+
+        $order = $this->orders()->latest('id')->first();
+        $role = $order?->cancelled_by === 'provider' ? 'freelancer' : 'client';
+        $requester = $role === 'freelancer' ? $order?->provider : ($order?->seeker ?? $this->user);
+
+        return [
+            'state' => $state,
+            'requested_by' => $role,
+            'requester' => $requester ? [
+                'id' => $requester->uuid,
+                'name' => $requester->name,
+            ] : null,
+            'reason' => $this->cancellation_reason,
+            'requested_at_iso' => $this->cancelled_at?->toIso8601String(),
+            'order_id' => $order?->uuid,
+            // the requester can withdraw the request while the admin hasn't decided
+            'can_withdraw' => $state === 'pending' && $viewer && $requester && (int) $viewer->id === (int) $requester->id,
+        ];
+    }
+
+    /**
      * Get the project rates (all ratings for this project)
      *
      * @return HasManyThrough

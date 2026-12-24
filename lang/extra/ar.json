@@ -148,5 +148,14 @@
     "Join us as a freelancer": "انضم إلينا كمستقل",
     "Offer your services and skills on Moawen and start earning from your work.": "اعرض خدماتك ومهاراتك على معاون وابدأ الربح من عملك.",
     "Services ready to order": "خدمات جاهزة للطلب",
-    "Browse the services available on Moawen and find what suits your needs.": "تصفّح الخدمات المتاحة على معاون واختر ما يناسب احتياجك."
+    "Browse the services available on Moawen and find what suits your needs.": "تصفّح الخدمات المتاحة على معاون واختر ما يناسب احتياجك.",
+    "refund_status_under_review": "جاري المراجعة",
+    "refund_status_processing": "جاري المعالجة",
+    "refund_status_transferred": "تم التحويل",
+    "refund_status_rejected": "مرفوض",
+    "Your cancellation request was sent and is under review by the admin team": "تم إرسال طلب الإلغاء، وفريق الإدارة سيراجعه ويرد عليك",
+    "Cancellation request withdrawn": "تم سحب طلب الإلغاء",
+    "There is no cancellation request to withdraw": "لا يوجد طلب إلغاء لسحبه",
+    "Only the person who requested the cancellation can withdraw it": "يمكن لصاحب طلب الإلغاء فقط سحبه",
+    "Cancellation request rejected": "تم رفض طلب الإلغاء"
 }

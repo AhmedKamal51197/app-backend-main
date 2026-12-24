@@ -54,6 +54,6 @@ class RateOrderController extends BaseApiController
             return $this->jsonError(__('You cant rate this order'));
         }
 
-        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory']), __('This order rated successfully')));
+        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory'])), __('This order rated successfully'));
     }
 }

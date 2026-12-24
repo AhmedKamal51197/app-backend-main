@@ -87,7 +87,7 @@ class ServiceService
         $query = Service::query()->select('services.*')->withRating()
             ->with(['user' => fn ($q) => $q->withCount('publishedServices'), 'user.avatar', 'user.roles', 'category', 'subCategory', 'attachments', 'packages', 'skills', 'skills.skill']);
 
-        // Guests have no interests: they get the approved services (same fallback).
+        // Guests have no interests: the list is empty (the section is hidden for them).
         $userCategoryIds = collect([$user?->category_id])->filter();
         $userSubCategoryIds = $user ? $user->userSubCategories()->pluck('sub_category_id') : collect();
         $userSkillIds = $user ? $user->userSkills()->pluck('skill_id') : collect();
@@ -97,10 +97,11 @@ class ServiceService
                 || $userSubCategoryIds->isNotEmpty()
                 || $userSkillIds->isNotEmpty();
 
-            // No interests yet (e.g. a client who hasn't picked any category,
-            // sub-category or skill): fall back to all approved services so the
-            // "especially for you" section is never empty.
+            // No interests (a guest, or a client who hasn't picked any): nothing is
+            // "for you", so the list is empty and the app hides the section.
             if (!$hasInterests) {
+                $q->whereRaw('1 = 0');
+
                 return;
             }
 

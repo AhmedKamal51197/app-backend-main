@@ -47,6 +47,6 @@ class RejectOrderController extends BaseApiController
             return $this->jsonError(__('You cant reject this order'));
         }
 
-        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory']), __('This order rejected successfully')));
+        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory'])), __('This order rejected successfully'));
     }
 }

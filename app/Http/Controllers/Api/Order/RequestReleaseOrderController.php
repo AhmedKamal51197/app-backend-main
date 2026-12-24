@@ -54,6 +54,6 @@ class RequestReleaseOrderController extends BaseApiController
             return $this->jsonError(__('You cant request release this order'));
         }
 Log::info($order->getAttribute('status'));
-        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory']), __('This order release requested successfully')));
+        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory'])), __('This order release requested successfully'));
     }
 }

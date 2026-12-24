@@ -99,7 +99,11 @@ class DashboardNotificationObserver
             . ' بقيمة ' . $this->money($model->price) . '.';
 
         if ($model->status === OrderStatusEnum::CANCEL_PENDING->value) {
-            $this->notify('طلب إلغاء طلب', 'طُلب إلغاء ' . $details . ' بانتظار قرار الإدارة.', DashboardNotificationTypeEnum::DISPUTE);
+            $byFreelancer = $model->cancelled_by === 'provider';
+            $requester = ($byFreelancer ? 'المستقل ' . $this->userName($model->provider) : 'العميل ' . $this->userName($model->seeker));
+            $title = $model->orderable instanceof \App\Models\Project ? 'طلب إلغاء مشروع' : 'طلب إلغاء طلب';
+            $reason = $model->cancellation_reason ? ' السبب: «' . $model->cancellation_reason . '».' : '';
+            $this->notify($title, 'طلب ' . $requester . ' إلغاء ' . $details . ' بانتظار قرار الإدارة.' . $reason, DashboardNotificationTypeEnum::DISPUTE);
         } elseif ($model->status === OrderStatusEnum::DISPUTED->value) {
             $this->notify('نزاع جديد على طلب', 'تم فتح نزاع على ' . $details, DashboardNotificationTypeEnum::DISPUTE);
         }

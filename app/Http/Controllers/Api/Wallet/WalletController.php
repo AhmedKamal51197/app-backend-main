@@ -53,6 +53,28 @@ class WalletController extends BaseApiController
     }
 
     /**
+     * Refunds of the orders I paid, newest first (?status=under_review|processing|transferred|rejected).
+     */
+    public function refunds(Request $request): JsonResponse
+    {
+        $user = request()->user();
+
+        $refunds = \App\Models\RefundRequest::query()
+            ->where('refundable_type', \App\Models\Order::class)
+            ->whereIn('refundable_id', \App\Models\Order::query()->select('id')->where('seeker_id', $user->id))
+            ->with(['refundable.orderable'])
+            ->orderByDesc('id')
+            ->get();
+
+        $items = \App\Http\Resources\Api\Refund\RefundRequestResource::collection($refunds)->resolve($request);
+        if ($status = $request->input('status')) {
+            $items = array_values(array_filter($items, fn ($item) => $item['status'] === $status));
+        }
+
+        return $this->jsonSuccess($items);
+    }
+
+    /**
      * Get the authenticated user's wallet balance
      *
      * @return JsonResponse

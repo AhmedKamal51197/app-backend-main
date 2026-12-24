@@ -60,6 +60,22 @@ class OrderController extends BaseApiController
     }
 
     /**
+     * Withdraw my cancellation request (before the admin decides).
+     */
+    public function withdrawCancel(Order $order): JsonResponse
+    {
+        $this->authorize('own', $order);
+
+        try {
+            $order = $this->service->withdrawCancel($order, request()->user());
+        } catch (\Exception $exception) {
+            return $this->jsonError($exception->getMessage());
+        }
+
+        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory'])), __('Cancellation request withdrawn'));
+    }
+
+    /**
      * Show the order part-time
      *
      * @param Order $order

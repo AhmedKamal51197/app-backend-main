@@ -54,6 +54,6 @@ class RequestRevisionOrderController extends BaseApiController
             return $this->jsonError(__('You cant revision this order wait provider to submit'));
         }
 
-        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory']), __('This order revision requested successfully')));
+        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory'])), __('This order revision requested successfully'));
     }
 }

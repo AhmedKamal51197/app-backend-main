@@ -37,6 +37,8 @@ class ProjectResource extends JsonResource
             'max_price' => $this->max_price,
             'time' => $this->time,
             'cancellation_reason' => $this->cancellation_reason,
+            // who asked to cancel, and whether the admin decided yet (null = no request)
+            'cancellation' => $this->cancellationInfo($request->user()),
             'cancelled_at' => $this->cancelled_at,
             'completed_at' => $this->completed_at,
             'started_at' => $this->started_at,

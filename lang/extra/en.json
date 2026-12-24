@@ -150,5 +150,14 @@
     "Join us as a freelancer": "Join us as a freelancer",
     "Offer your services and skills on Moawen and start earning from your work.": "Offer your services and skills on Moawen and start earning from your work.",
     "Services ready to order": "Services ready to order",
-    "Browse the services available on Moawen and find what suits your needs.": "Browse the services available on Moawen and find what suits your needs."
+    "Browse the services available on Moawen and find what suits your needs.": "Browse the services available on Moawen and find what suits your needs.",
+    "refund_status_under_review": "Under review",
+    "refund_status_processing": "Processing",
+    "refund_status_transferred": "Transferred",
+    "refund_status_rejected": "Rejected",
+    "Your cancellation request was sent and is under review by the admin team": "Your cancellation request was sent and is under review by the admin team",
+    "Cancellation request withdrawn": "Cancellation request withdrawn",
+    "There is no cancellation request to withdraw": "There is no cancellation request to withdraw",
+    "Only the person who requested the cancellation can withdraw it": "Only the person who requested the cancellation can withdraw it",
+    "Cancellation request rejected": "Cancellation request rejected"
 }
