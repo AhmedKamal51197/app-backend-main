@@ -32,8 +32,12 @@ class UserResource extends JsonResource
         return [
             'id' => $this->uuid,
             'name' => $this->name,
+            // every field the user filled at sign-up / in "personal data"
+            'username' => $this->username,
+            'specialization' => $this->specialization,
             'email' => $this->email,
             'mobile' => $this->mobile,
+            'joined_at_iso' => $this->created_at?->toIso8601String(),
             'kyc_verified' => $this->isKycVerified(),
             'is_active' => true,
             'about' => $this->about,

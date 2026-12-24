@@ -630,7 +630,17 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function pendingProjectsCount(): int
     {
-        return $this->projects()->where('status', ProjectStatusEnum::PENDING->value)->count();
+        // open = published and waiting for proposals (a project under review is not open yet)
+        return $this->projects()->where('status', ProjectStatusEnum::PENDING->value)->where('is_approved', true)->count();
+    }
+
+    /**
+     * Projects waiting for the admin review
+     */
+    public function underReviewProjectsCount(): int
+    {
+        return $this->projects()->where('status', ProjectStatusEnum::PENDING->value)
+            ->where('is_approved', false)->whereNull('rejected_at')->count();
     }
 
     /**

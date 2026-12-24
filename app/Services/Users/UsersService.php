@@ -173,6 +173,7 @@ class UsersService
             'cancelled_services' => $user->cancelledServicesCount(),
             'projects_active' => $user->activeProjectsCount(),
             'projects_pending' => $user->pendingProjectsCount(),
+            'projects_under_review' => $user->underReviewProjectsCount(),
             'projects_cancelled' => $user->cancelledProjectsCount(),
             // Owned projects split by the state shown in the projects list
             // (the buckets add up to `total`).
