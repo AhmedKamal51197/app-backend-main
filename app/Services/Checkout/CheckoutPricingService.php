@@ -23,7 +23,7 @@ class CheckoutPricingService
     {
         $basePrice = round((float) $basePrice, 2);
 
-        $commissionRate = (float) (CommissionSetting::where('key', 'seeker')->value('value') ?? 0);
+        $commissionRate = CommissionSetting::rate('seeker');
         $commission = round($basePrice * $commissionRate, 2);
 
         $subtotal = round($basePrice + $commission, 2);

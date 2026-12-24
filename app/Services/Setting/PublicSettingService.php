@@ -55,8 +55,8 @@ class PublicSettingService
             // Platform commission as a fraction (0.1 = 10%):
             // freelancer receives price - price * provider_commission_rate,
             // client pays price + price * client_commission_rate.
-            'provider_commission_rate' => (float) (CommissionSetting::where('key', 'provider')->value('value') ?? 0),
-            'client_commission_rate' => (float) (CommissionSetting::where('key', 'seeker')->value('value') ?? 0),
+            'provider_commission_rate' => CommissionSetting::rate('provider'),
+            'client_commission_rate' => CommissionSetting::rate('seeker'),
             'updated_at' => $settings->max('updated_at')?->toIso8601String(),
         ];
     }
