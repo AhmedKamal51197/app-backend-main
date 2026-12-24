@@ -29,6 +29,7 @@ class PortfolioResource extends JsonResource
             'description' => $this->description,
             'hidden' => $this->hidden,
             'is_favorite' => $this->isFavorite(),
+            'is_owner' => (bool) $request->user() && (int) $request->user()->id === (int) $this->user_id,
             'favorites_count' => $this->favorites_count ?? $this->favorites()->count(),
             'category' => CategoryResource::make($this->whenLoaded('category')),
             'sub_category' => SubCategoryResource::make($this->whenLoaded('subCategory')),

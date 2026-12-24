@@ -42,6 +42,8 @@ class ServiceResource extends JsonResource
             'rate' => $this->averageRate(),
             'rates' => $this->ratingsCount(),
             'is_favorite' => $this->isFavorite(),
+            // The viewer's own service: hide the favourite heart, show edit instead.
+            'is_owner' => (bool) $request->user() && (int) $request->user()->id === (int) $this->user_id,
             'is_approved' => $this->is_approved,
             // under_review | approved | rejected (rejected = an admin rejected it, see rejection_reason)
             'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),

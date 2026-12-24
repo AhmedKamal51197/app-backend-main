@@ -74,12 +74,48 @@ class UserController extends BaseApiController
     {
         $perPage = (int) $request->input('limit', Setting::PAGE_RESULT_LIMIT);
 
-        // Guest: same response shape, no notifications.
+        // Guest: same response shape, a welcome message and invitations to join.
         $notifications = request()->user()
             ? $this->service->notifications(request()->user(), $perPage, $request->input('mark_seen', '1') !== '0')
-            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, max($perPage, 1), 1);
+            : self::guestNotifications(max($perPage, 1));
 
         return $this->jsonSuccess(NotificationResource::collection($notifications));
+    }
+
+    /**
+     * Notifications shown to a visitor who has no account yet (not stored).
+     * data.action tells the app which screen to open: register | register_freelancer | services.
+     */
+    private static function guestNotifications(int $perPage): \Illuminate\Pagination\LengthAwarePaginator
+    {
+        $items = [
+            ['guest-welcome', 'Welcome to Moawen', 'Discover services and talented freelancers, and create your free account to start your first project.', 'register'],
+            ['guest-join-client', 'Have a project in mind?', 'Create an account and post your project for free, and receive offers from qualified freelancers.', 'register'],
+            ['guest-join-freelancer', 'Join us as a freelancer', 'Offer your services and skills on Moawen and start earning from your work.', 'register_freelancer'],
+            ['guest-browse-services', 'Services ready to order', 'Browse the services available on Moawen and find what suits your needs.', 'services'],
+        ];
+
+        $now = now();
+        $notifications = collect($items)->map(function (array $item, int $i) use ($now) {
+            $notification = new \App\Models\Notification();
+            $notification->setRawAttributes([
+                'uuid' => $item[0],
+                'title' => __($item[1]),
+                'body' => __($item[2]),
+                'important' => false,
+                'seen' => false,
+                'reference' => null,
+                'reference_id' => null,
+                'type' => 'guest',
+                'data' => json_encode(['action' => $item[3]]),
+                'created_at' => $now->copy()->subMinutes($i)->format('Y-m-d H:i:s'),
+                'updated_at' => $now->copy()->subMinutes($i)->format('Y-m-d H:i:s'),
+            ]);
+
+            return $notification;
+        });
+
+        return new \Illuminate\Pagination\LengthAwarePaginator($notifications->take($perPage)->values(), $notifications->count(), $perPage, 1);
     }
 
     /**
