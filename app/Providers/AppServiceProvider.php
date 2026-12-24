@@ -33,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // More app messages (lang/extra/{ar,en}.json); lang/ar.json wins on the same key.
+        $this->loadJsonTranslationsFrom(lang_path('extra'));
+
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }
