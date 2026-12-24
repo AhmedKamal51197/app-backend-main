@@ -25,7 +25,7 @@ class CategoryService
     public function index(int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
         return Category::query()
-            ->with('image')
+            ->with(['image', 'banner.attachment'])
             ->orderByDesc('created_at')
             ->paginate($perPage);
     }

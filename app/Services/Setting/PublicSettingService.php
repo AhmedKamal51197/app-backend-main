@@ -2,6 +2,7 @@
 
 namespace App\Services\Setting;
 
+use App\Models\CommissionSetting;
 use App\Enums\SettingsEnum;
 use App\Http\Resources\Api\Attachment\AttachmentResource;
 use App\Models\Setting;
@@ -51,6 +52,11 @@ class PublicSettingService
                 'ios_url' => $this->url($value('app_ios_url')),
                 'android_url' => $this->url($value('app_android_url')),
             ],
+            // Platform commission as a fraction (0.1 = 10%):
+            // freelancer receives price - price * provider_commission_rate,
+            // client pays price + price * client_commission_rate.
+            'provider_commission_rate' => (float) (CommissionSetting::where('key', 'provider')->value('value') ?? 0),
+            'client_commission_rate' => (float) (CommissionSetting::where('key', 'seeker')->value('value') ?? 0),
             'updated_at' => $settings->max('updated_at')?->toIso8601String(),
         ];
     }

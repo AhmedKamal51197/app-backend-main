@@ -91,7 +91,8 @@ class MessageService
                 'chat_id' => $chat->id,
                 'sender_id' => $user->id,
                 'content' => $data['content'] ?? null,
-                'type' => $data['type'] ?? MessageTypeEnum::TEXT->value,
+                // A message carrying files is an attachment message even if the app did not say so.
+                'type' => $data['type'] ?? (!empty($data['attachments']) ? MessageTypeEnum::ATTACHMENT->value : MessageTypeEnum::TEXT->value),
                 'reply_to_id' => $data['reply_to_id'] ?? null,
                 // Pin message to chat using morph relation
                 'messageable_type' => Chat::class,

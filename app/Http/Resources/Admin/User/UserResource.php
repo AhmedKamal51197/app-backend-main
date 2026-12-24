@@ -43,7 +43,7 @@ class UserResource extends JsonResource
             'avatar' => AttachmentResource::make($this->whenLoaded('avatar')),
             'rating_avg' => $this->averageRate(),
             'rating_count' => $this->ratingsCount(),
-            'completed_projects' => 10,
+            'completed_projects' => $this->resource->completedProjects(),
             'portfolios' => PortfolioResource::collection($this->whenLoaded('portfolios')),
             'services' => [],
             'bank_details' => BankAccountResource::make($this->whenLoaded('bankAccount')),

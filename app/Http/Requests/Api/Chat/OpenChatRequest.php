@@ -31,7 +31,9 @@ class OpenChatRequest extends FormRequest
     {
         return [
             'type' => ['required', Rule::in(ChatTypeEnum::toArray())],
-            'user_uuid' => ['required_if:type,user', 'string', 'exists:users,uuid'],
+            // type=user: the other person. type=project/service: optional, the other person
+            // when the owner opens the chat (a proposer / the hired freelancer / a buyer).
+            'user_uuid' => ['required_if:type,user', 'nullable', 'string', 'exists:users,uuid'],
             'team_uuid' => ['required_if:type,team', 'string', 'exists:teams,uuid'],
             'service_uuid' => ['required_if:type,service', 'string', 'exists:services,uuid'],
             'part_time_job_uuid' => ['required_if:type,part_time_job', 'string', 'exists:part_time_jobs,uuid'],
@@ -70,7 +72,7 @@ class OpenChatRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             // Prevent user from chatting with themselves
-            if ($this->type === 'user' && $this->user_uuid === auth()->user()->uuid) {
+            if (in_array($this->type, ['user', 'project', 'service'], true) && $this->user_uuid && $this->user_uuid === auth()->user()->uuid) {
                 $validator->errors()->add('user_uuid', __('You cannot create a chat with yourself.'));
             }
 

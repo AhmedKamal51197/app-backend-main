@@ -27,6 +27,12 @@ class ReportResource extends JsonResource
             'body' => $this->body,
             'status' => $this->status->value,
             'user' => UserMiniResource::make($this->whenLoaded('user')),
+            // What was reported: {type: project|service|portfolio|user, id, title}
+            'reportable' => $this->reportable_type ? [
+                'type' => strtolower(class_basename($this->reportable_type)),
+                'id' => $this->reportable?->uuid,
+                'title' => $this->reportable?->title ?? $this->reportable?->name,
+            ] : null,
             'responses_count' => $this->when(isset($this->responses_count), $this->responses_count),
             'latest_response' => ResponseResource::make($this->whenLoaded('latestResponse')),
             'responses' => ResponseResource::collection($this->whenLoaded('responses')),

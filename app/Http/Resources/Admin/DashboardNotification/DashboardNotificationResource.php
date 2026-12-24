@@ -23,6 +23,8 @@ class DashboardNotificationResource extends JsonResource
             'title' => $this->title,
             'details' => $this->details,
             'type' => $this->type,
+            // Open on click: type = project | service | order | refund_request | payment_request | report | skill | kyc
+            'target' => $this->target_type ? ['type' => $this->target_type, 'id' => $this->target_id] : null,
             'resolved' => $this->resolved,
             'is_seen' => $this->is_seen,
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),

@@ -101,7 +101,8 @@ class ProjectController extends Controller
      */
     public function show(Project $project): JsonResponse
     {
-        $project->load(['attachments', 'category', 'subCategory',  'proposals', 'proposals.user', 'proposals.attachments', 'selectedProposal.attachments', 'rates', 'rates.user', 'rates.ratedUser']);
+        // user = the client, selectedProposal.user = the hired freelancer (the app needs both ids to open chats / profiles)
+        $project->load(['user.avatar', 'attachments', 'category', 'subCategory', 'proposals', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'rates', 'rates.user', 'rates.ratedUser']);
 
         return $this->jsonSuccess(
             ProjectResource::make($project)

@@ -2,6 +2,7 @@
 
 namespace App\Services\Dashboard;
 
+use App\Services\Proposal\ProposalService;
 use App\Enums\OrderStatusEnum;
 use App\Http\Resources\Api\Order\OrderResource;
 use App\Models\Order;
@@ -27,6 +28,11 @@ class DashboardService
             'currentMonthRevenue' => $this->getCurrentMonthRevenue($user),
             'ordersInQueue' => $this->getOrdersInQueue($user),
             'currentOrders' => $this->getCurrentOrders($user),
+            // Real counters for "My stats" (a new freelancer gets zeros):
+            // proposals by "My projects" tab (all, pending, active, completed, excluded, cancelled)
+            'proposals' => app(ProposalService::class)->hireStatusCounts($user),
+            'servicesCount' => $user->publishedServices()->count(),
+            'portfoliosCount' => $user->portfolios()->count(),
         ];
     }
 

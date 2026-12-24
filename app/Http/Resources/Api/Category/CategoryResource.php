@@ -25,6 +25,8 @@ class CategoryResource extends JsonResource
             'title' => $this->title(),
             'is_enabled' => $this->is_enabled,
             'image' => AttachmentResource::make($this->whenLoaded('image')),
+            // Banner of the category page (title, description, image), set from the dashboard.
+            'banner' => \App\Http\Resources\Api\Banner\BannerResource::make($this->whenLoaded('banner')),
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
             'created_at_iso' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at->format('Y-m-d H:i:s'),

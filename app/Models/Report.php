@@ -80,4 +80,12 @@ class Report extends Model
             ->where('created_at', '>', $this->updated_at)
             ->count();
     }
+
+    /**
+     * What the report is about (project / service / portfolio / user), if anything.
+     */
+    public function reportable(): \Illuminate\Database\Eloquent\Relations\MorphTo
+    {
+        return $this->morphTo();
+    }
 }

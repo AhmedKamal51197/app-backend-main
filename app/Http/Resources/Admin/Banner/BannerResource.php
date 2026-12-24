@@ -20,6 +20,7 @@ class BannerResource extends JsonResource
             'id' => $this->uuid,
             'type' => $this->type,
             'key' => $this->key,
+            'category_id' => $this->category_id ? \App\Models\Category::query()->whereKey($this->category_id)->value('uuid') : null,
             'title' => $this->title(),
             'title_ar' => $this->title_ar,
             'title_en' => $this->title_en,

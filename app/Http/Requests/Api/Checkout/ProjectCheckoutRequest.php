@@ -33,6 +33,9 @@ class ProjectCheckoutRequest extends FormRequest
     {
         return [
             'project_id' => ['required', 'string', 'exists:projects,uuid'],
+            // The proposal being paid for. The freelancer is hired once this payment succeeds.
+            // Optional for older app builds (they choose first via proposals/{id}/accept).
+            'proposal_id' => ['nullable', 'string', 'exists:proposals,uuid'],
             // Tap shows its own payment page, so the MyFatoorah method id is only needed without Tap
             'payment_method_id' => [config('tap.enabled') ? 'nullable' : 'required', 'numeric']
         ];

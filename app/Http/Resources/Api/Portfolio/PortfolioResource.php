@@ -33,7 +33,12 @@ class PortfolioResource extends JsonResource
             'category' => CategoryResource::make($this->whenLoaded('category')),
             'sub_category' => SubCategoryResource::make($this->whenLoaded('subCategory')),
             'skills' => PortfolioSkillResource::collection($this->whenLoaded('skills')),
-            'user' => UserResource::make($this->whenLoaded('user')),
+            // Public card of the owner: other users' email stays private.
+            'user' => $this->whenLoaded('user', fn () => $this->user
+                ? collect(UserResource::make($this->user)->resolve($request))
+                    ->when((int) $this->user->id !== (int) auth('api')->id(), fn ($data) => $data->except(['email', 'pending_email', 'mobile']))
+                    ->all()
+                : null),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
             'created_at_iso' => $this->created_at?->toIso8601String(),

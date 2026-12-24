@@ -24,6 +24,10 @@ class AttachmentResource extends JsonResource
         return [
             'id' => $this->uuid,
             'url' => $this->resolveUrl(),
+            // The file's real name as uploaded (the stored path is a random name).
+            'name' => $this->meta('original_name') ?: basename((string) $this->path),
+            'mime_type' => $this->meta('mime_type'),
+            'size' => $this->meta('size'),
             'type' => $this->type,
             'document_type' => $this->document_type,
             'disk' => $this->disk,
@@ -38,6 +42,13 @@ class AttachmentResource extends JsonResource
      *
      * @return string|null
      */
+    private function meta(string $key): mixed
+    {
+        $meta = is_array($this->file_meta) ? $this->file_meta : json_decode((string) $this->file_meta, true);
+
+        return is_array($meta) ? ($meta[$key] ?? null) : null;
+    }
+
     private function resolveUrl(): ?string
     {
         try {

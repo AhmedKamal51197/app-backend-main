@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Provider;
 
+use App\Enums\ProjectStatusEnum;
 use App\Http\Controllers\Api\BaseApiController;
 use App\Http\Resources\Api\Provider\ProviderResource;
 use App\Models\User;
@@ -38,7 +39,7 @@ class ProviderController extends BaseApiController
             'category',
             'subCategory',
             'country',
-            'userSubCategories', 'userSubCategories.subCategory',
+            'userSubCategories', 'userSubCategories.subCategory', 'userSubCategories.subCategory.category',
             'userSkills', 'userSkills.skill',
             'avatar',
             'rates',
@@ -47,7 +48,21 @@ class ProviderController extends BaseApiController
             'rates.order.orderable',
             'rates.order.orderable.service',
             'educations', 'educations.educationDegree', 'educations.image',
-            'portfolios', 'portfolios.attachments', 'portfolios.duration', 'portfolios.industry',
+            // Hidden works stay off the public profile (the owner still sees them).
+            'portfolios' => function ($query) use ($user) {
+                if ((int) auth('api')->id() !== (int) $user->id) {
+                    $query->where('hidden', false);
+                }
+            },
+            'portfolios.attachments', 'portfolios.duration', 'portfolios.industry',
+            'portfolios.category', 'portfolios.subCategory',
+            // A client's public projects (client profile / "preview my profile").
+            'projects' => function ($query) {
+                $query->where('is_approved', true)
+                    ->whereNotIn('status', [ProjectStatusEnum::DRAFT->value, ProjectStatusEnum::CANCELLED->value])
+                    ->latest();
+            },
+            'projects.category', 'projects.subCategory',
             // Only approved, enabled, visible services (not private custom offers)
             // belong on a provider's public profile — keep under-review ones off.
             'services' => function ($query) {

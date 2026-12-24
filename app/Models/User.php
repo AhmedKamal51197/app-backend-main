@@ -361,6 +361,48 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Freelancers (users) this user added to favourites.
+     */
+    public function favoriteUsers(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'favorite_users', 'user_id', 'favorite_user_id')->withTimestamps();
+    }
+
+    /**
+     * Users who added this user to their favourites.
+     */
+    public function favoritedBy(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'favorite_users', 'favorite_user_id', 'user_id')->withTimestamps();
+    }
+
+    /**
+     * Is this user in the logged-in user's favourites? (false for guests)
+     */
+    public function isFavoriteOf(?User $viewer): bool
+    {
+        if (!$viewer) {
+            return false;
+        }
+
+        return $this->getAttribute('is_favorited') !== null
+            ? (bool) $this->getAttribute('is_favorited')
+            : $this->favoritedBy()->where('user_id', $viewer->id)->exists();
+    }
+
+    /**
+     * Services other users can see and buy (shown as the "services" count on cards).
+     */
+    public function publishedServices(): HasMany
+    {
+        return $this->hasMany(Service::class)
+            ->where('hidden', false)
+            ->where('is_enabled', true)
+            ->where('custom_offer', false)
+            ->where('is_approved', true);
+    }
+
+    /**
      * Get services user ordered as seeker
      */
     public function orderedServices()
@@ -575,7 +617,12 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function activeProjectsCount(): int
     {
-        return $this->projects()->where('status', ProjectStatusEnum::IN_PROGRESS->value)->count();
+        // projects in progress as the client, or as the hired freelancer
+        return Project::query()
+            ->where('status', ProjectStatusEnum::IN_PROGRESS->value)
+            ->where(fn ($query) => $query->where('user_id', $this->id)
+                ->orWhereHas('selectedProposal', fn ($q) => $q->where('user_id', $this->id)))
+            ->count();
     }
 
     /**

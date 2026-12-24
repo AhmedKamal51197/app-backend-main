@@ -21,6 +21,8 @@ class StoreBannerRequest extends FormRequest
             'title_en' => ['nullable', 'string', 'max:255'],
             'description_ar' => ['required', 'string'],
             'description_en' => ['nullable', 'string'],
+            // the category whose page shows this banner (type=category)
+            'category_id' => ['nullable', 'string', 'exists:categories,uuid'],
             'attachment' => ['nullable', 'file', 'image', 'max:5120'],
             ];
     }

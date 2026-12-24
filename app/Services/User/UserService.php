@@ -179,11 +179,12 @@ class UserService
             ->paginate($perPage);
 
         $services = Service::query()
-//            ->where('is_enabled', '=', true)
-            ->with(['attachments', 'packages'])
-//            ->where('hidden', '=', false)
-//            ->where('custom_offer', '=', false)
-            ->with('user')
+            // only services anyone can buy (not hidden / disabled / private custom offers)
+            ->where('is_enabled', '=', true)
+            ->with(['attachments', 'packages', 'category', 'subCategory'])
+            ->where('hidden', '=', false)
+            ->where('custom_offer', '=', false)
+            ->with(['user', 'user.avatar', 'user.roles'])
             ->where('type', '=', ServiceTypeEnum::ONE_TIME->value)
             ->where('is_approved', '=', true)
             ->whereHas('user', function ($query) {
@@ -214,10 +215,18 @@ class UserService
                 $query->where('id', $providerRoleId);
             })
             ->where('status', '=', UserStatusEnum::ACTIVE->value)
-            ->with('category')
-            ->whereHas('kycs', function ($query) {
+            ->whereNull('account_deleted_at')
+            ->with(['category', 'avatar', 'roles'])
+            ->withCount('publishedServices')
+            ->when(auth('api')->id(), fn ($query, $viewerId) => $query->withExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('favorite_users.user_id', $viewerId)]))
+            ->when(config('moawen.home_requires_kyc'), fn ($query) => $query->whereHas('kycs', function ($query) {
                 $query->where('status', KycStatusEnum::APPROVED->value);
-            })
+            }))
+            // verified freelancers first
+            ->withExists(['kycs as kyc_approved' => fn ($query) => $query->where('status', KycStatusEnum::APPROVED->value)])
+            ->orderByDesc('kyc_approved')
+            ->orderByDesc('published_services_count')
+            ->orderByDesc('id')
             ->paginate($perPage);
 
         return [

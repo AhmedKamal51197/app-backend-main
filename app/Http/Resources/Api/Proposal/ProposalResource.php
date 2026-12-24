@@ -30,10 +30,27 @@ class ProposalResource extends JsonResource
             'price' => $this->price,
             'time' => $this->time,
             'is_selected' => $this->is_selected,
+            // pending | active | completed | excluded | cancelled (see ProposalService::whereHireStatus)
+            'hire_status' => $this->hireStatus(),
             'updated_at' => $this->updated_at,
             'user' => UserMiniResource::make($this->whenLoaded('user')),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
             'project' => ProjectResource::make($this->whenLoaded('project')),
         ];
+    }
+
+    private function hireStatus(): string
+    {
+        $status = $this->status instanceof \BackedEnum ? $this->status->value : (string) $this->status;
+
+        return match ($status) {
+            'accepted', 'in_progress', 'disputed', 'cancel_pending' => 'active',
+            'completed' => 'completed',
+            'rejected' => 'excluded',
+            'cancelled', 'refunded' => 'cancelled',
+            default => ($this->relationLoaded('project') && $this->project && $this->project->status !== 'pending')
+                ? 'cancelled'
+                : 'pending',
+        };
     }
 }

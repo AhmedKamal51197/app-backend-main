@@ -40,13 +40,13 @@ class ProjectCheckoutService
      *
      * @throws Exception
      */
-    public function checkout(Project $project, User $user, array $data): array
+    public function checkout(Project $project, User $user, array $data, ?Proposal $proposal = null): array
     {
         DB::beginTransaction();
         try {
             $commissionSetting = CommissionSetting::where('key', 'seeker')->first();
 
-            $proposal =  $project->selectedProposal;
+            $proposal = $proposal ?? $project->selectedProposal;
 
             $gateway = config('tap.enabled') ? PaymentGatewaysEnum::TAP : PaymentGatewaysEnum::MYFATOORAH;
 
@@ -54,6 +54,8 @@ class ProjectCheckoutService
                 'amount' => (new CheckoutPricingService())->total((float) $proposal->price),
                 'payable_id' => $project->id,
                 'payable_type' => Project::class,
+                // the freelancer hired when this payment succeeds
+                'proposal_id' => $proposal->id,
                 'user_id' => $user->id,
                 'payment_gateway' => $gateway->value,
             ]);

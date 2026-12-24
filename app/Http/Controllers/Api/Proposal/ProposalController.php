@@ -39,9 +39,18 @@ class ProposalController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $proposals = $this->service->index(request()->user(), $request->input('limit', Setting::PAGE_RESULT_LIMIT));
+        // ?status=pending|active|completed|excluded|cancelled (the "My projects" tabs)
+        $proposals = $this->service->index(request()->user(), (int) $request->input('limit', Setting::PAGE_RESULT_LIMIT), $request->input('status'));
 
         return $this->jsonSuccess(ProposalResource::collection($proposals));
+    }
+
+    /**
+     * GET proposals/counts: how many of my proposals are in each "My projects" tab.
+     */
+    public function counts(Request $request): JsonResponse
+    {
+        return $this->jsonSuccess($this->service->hireStatusCounts($request->user()));
     }
 
     /**

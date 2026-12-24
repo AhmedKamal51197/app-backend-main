@@ -7,6 +7,8 @@ use App\Events\LogExceptionEvent;
 use App\Http\Controllers\Api\BaseApiController;
 use App\Http\Requests\Api\Checkout\ProjectCheckoutRequest;
 use App\Models\Project;
+use App\Models\Proposal;
+use App\Services\Project\ProjectService;
 use App\Services\Checkout\CheckoutPricingService;
 use App\Services\Checkout\ProjectCheckoutService;
 use Exception;
@@ -39,12 +41,13 @@ class ProjectCheckoutController extends BaseApiController
             $data = $request->validated();
 
             $project = Project::where('uuid', $data['project_id'])->firstOrFail();
+            $proposal = $this->proposal($project, $data['proposal_id'] ?? null);
 
-            if ($error = $this->checkoutError($project)) {
+            if ($error = $this->checkoutError($project, $proposal)) {
                 return $this->jsonError($error);
             }
 
-            $checkout = $this->service->checkout($project, request()->user(), $request->validated());
+            $checkout = $this->service->checkout($project, request()->user(), $data, $proposal);
 
             return $this->jsonSuccess($checkout, __('Checkout created successfully'));
 
@@ -65,12 +68,13 @@ class ProjectCheckoutController extends BaseApiController
     public function preview(ProjectCheckoutRequest $request): JsonResponse
     {
         $project = Project::where('uuid', $request->validated()['project_id'])->firstOrFail();
+        $proposal = $this->proposal($project, $request->validated()['proposal_id'] ?? null);
 
-        if ($error = $this->checkoutError($project)) {
+        if ($error = $this->checkoutError($project, $proposal)) {
             return $this->jsonError($error);
         }
 
-        return $this->jsonSuccess((new CheckoutPricingService())->breakdown((float) $project->selectedProposal->price));
+        return $this->jsonSuccess((new CheckoutPricingService())->breakdown((float) $proposal->price));
     }
 
     /**
@@ -80,17 +84,33 @@ class ProjectCheckoutController extends BaseApiController
      *
      * @return string|null
      */
-    private function checkoutError(Project $project): ?string
+    /**
+     * The proposal to pay for: the one sent in proposal_id, else the one chosen before (older app builds).
+     */
+    private function proposal(Project $project, ?string $proposalUuid): ?Proposal
+    {
+        if ($proposalUuid) {
+            return Proposal::where('uuid', $proposalUuid)->first();
+        }
+
+        return $project->selectedProposal;
+    }
+
+    private function checkoutError(Project $project, ?Proposal $proposal): ?string
     {
         if ((int) $project->user_id !== (int) request()->user()->id) {
             return __('This action is unauthorized.');
         }
 
-        if (!$project->selectedProposal) {
+        if (!$proposal) {
             return __('Please accept a proposal before payment');
         }
 
-        if ($project->status !== ProjectStatusEnum::PENDING->value) {
+        if ((int) $proposal->project_id !== (int) $project->id) {
+            return __('Proposal does not belong to this project');
+        }
+
+        if ($project->status !== ProjectStatusEnum::PENDING->value || app(ProjectService::class)->isPaid($project)) {
             return __('This project has already been paid or closed');
         }
 

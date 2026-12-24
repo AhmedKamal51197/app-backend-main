@@ -99,10 +99,14 @@ class ReportService
         DB::beginTransaction();
         try {
 
+            $reportable = $this->reportable($data);
+
             $report = Report::create([
                 'title' => $data['title'],
                 'body' => $data['body'],
                 'user_id' => $user->getAttribute('id'),
+                'reportable_type' => $reportable ? get_class($reportable) : null,
+                'reportable_id' => $reportable?->getKey(),
             ]);
 
             DB::commit();
@@ -127,6 +131,27 @@ class ReportService
      * @return Report
      *
      */
+    /**
+     * The reported project / service / work / user, from reportable_type + reportable_id (uuid) or project_id.
+     */
+    private function reportable(array $data): ?\Illuminate\Database\Eloquent\Model
+    {
+        $type = $data['reportable_type'] ?? (!empty($data['project_id']) ? 'project' : null);
+        $id = $data['reportable_id'] ?? $data['project_id'] ?? null;
+        if (!$type || !$id) {
+            return null;
+        }
+
+        $class = [
+            'project' => \App\Models\Project::class,
+            'service' => \App\Models\Service::class,
+            'portfolio' => \App\Models\Portfolio::class,
+            'user' => User::class,
+        ][$type];
+
+        return $class::query()->where('uuid', $id)->firstOrFail();
+    }
+
     public function storeForUser(array $data): Report
     {
             $user = User::where('uuid', $data['user_id'])->firstOrFail();

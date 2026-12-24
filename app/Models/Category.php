@@ -86,4 +86,12 @@ class Category extends Model
     {
         return $this->morphOne(Attachment::class, 'attachable');
     }
+
+    /**
+     * The active banner shown at the top of the category page.
+     */
+    public function banner(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Banner::class)->where('is_active', true)->latestOfMany();
+    }
 }

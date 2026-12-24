@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('proposals')->middleware('auth:api')->group(function () {
     Route::get('/', [ProposalController::class, 'index']);
+    Route::get('/counts', [ProposalController::class, 'counts']);
     Route::post('/add', [ProposalController::class, 'store']);
     Route::prefix('{proposal}')->group(function () {
         Route::get('/', [ProposalController::class, 'show']);

@@ -21,7 +21,7 @@ class Localization
     public function handle(Request $request, Closure $next): mixed
     {
         // Check header request and determine localization
-        $local = ($request->hasHeader('app-language')) ? $request->header('app-language') : 'ar';
+        $local = in_array($request->header('app-language'), ['en', 'ar'], true) ? $request->header('app-language') : 'ar';
 
         // set laravel localization
         app()->setLocale($local);

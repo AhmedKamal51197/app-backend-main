@@ -20,9 +20,9 @@ class BannerService
      *
      * @return LengthAwarePaginator
      */
-    public function index(int $perPage, string $type): LengthAwarePaginator
+    public function index(int $perPage, string $type, bool $onlyActive = false): LengthAwarePaginator
     {
-        $query = Banner::with('attachment');
+        $query = Banner::with('attachment')->when($onlyActive, fn ($q) => $q->where('is_active', true));
 
         if ($type) {
             $query->where('type', $type);
@@ -53,6 +53,7 @@ class BannerService
                 'description_ar' => $data['description_ar'] ?? null,
                 'description_en' => $data['description_en'] ?? null,
                 'is_active' => $data['is_active'] ?? true,
+                'category_id' => $this->categoryId($data['category_id'] ?? null),
             ]);
 
             if (isset($data['attachment'])) {
@@ -94,6 +95,7 @@ class BannerService
                 'description_ar' => $data['description_ar'] ?? $banner->description_ar,
                 'description_en' => $data['description_en'] ?? $banner->description_en,
                 'is_active' => $data['is_active'] ?? $banner->is_active,
+                'category_id' => array_key_exists('category_id', $data) ? $this->categoryId($data['category_id']) : $banner->category_id,
             ]);
 
             if (isset($data['attachment'])) {
@@ -140,5 +142,13 @@ class BannerService
     {
         $banner->update(['is_active' => !$banner->is_active]);
         return $banner->fresh('attachment');
+    }
+
+    /**
+     * Category uuid (from the dashboard form) -> id.
+     */
+    private function categoryId(?string $uuid): ?int
+    {
+        return $uuid ? \App\Models\Category::query()->where('uuid', $uuid)->value('id') : null;
     }
 }

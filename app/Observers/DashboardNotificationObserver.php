@@ -14,6 +14,7 @@ use App\Models\Report;
 use App\Models\Service;
 use App\Models\Skill;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -24,6 +25,11 @@ use Throwable;
 class DashboardNotificationObserver
 {
     /**
+     * The record the current alert is about.
+     */
+    private ?Model $subject = null;
+
+    /**
      * A record was created
      *
      * @param Model $model
@@ -32,6 +38,8 @@ class DashboardNotificationObserver
      */
     public function created(Model $model): void
     {
+        $this->subject = $model;
+
         match (true) {
             $model instanceof Project => $this->notify(
                 'مشروع جديد بانتظار المراجعة',
@@ -85,6 +93,8 @@ class DashboardNotificationObserver
             return;
         }
 
+        $this->subject = $model;
+
         $details = 'الطلب بين ' . $this->userName($model->seeker) . ' و ' . $this->userName($model->provider)
             . ' بقيمة ' . $this->money($model->price) . '.';
 
@@ -111,6 +121,9 @@ class DashboardNotificationObserver
                 'title' => $title,
                 'details' => $details,
                 'type' => $type->value,
+                // the record the alert is about, so the dashboard card can open it
+                'target_type' => $this->subject ? Str::snake(class_basename($this->subject)) : null,
+                'target_id' => $this->subject ? (string) ($this->subject->getAttribute('uuid') ?? $this->subject->getKey()) : null,
             ]);
         } catch (Throwable $exception) {
             report($exception);

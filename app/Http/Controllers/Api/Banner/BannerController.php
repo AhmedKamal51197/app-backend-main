@@ -28,7 +28,8 @@ class BannerController extends BaseApiController
     {
         $mainBanners = $this->service->index(
             $request->input('limit', Setting::PAGE_RESULT_LIMIT),
-            $request->input('type', '')
+            $request->input('type', ''),
+            true
         );
 
         return $this->jsonSuccess(BannerResource::collection($mainBanners));

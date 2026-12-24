@@ -8,6 +8,7 @@ use App\Enums\ProjectStatusEnum;
 use App\Enums\ProposalStatusEnum;
 use App\Events\LogExceptionEvent;
 use App\Models\Category;
+use App\Models\Order;
 use App\Models\Project;
 use App\Models\Proposal;
 use App\Models\SubCategory;
@@ -129,7 +130,7 @@ class ProjectService
                 'status' => ProjectStatusEnum::PENDING
             ]);
 
-            return $project->fresh(['attachments', 'proposals.attachments', 'selectedProposal.attachments', 'category', 'subCategory']);
+            return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);
 
         } catch (Exception $exception) {
             event(new LogExceptionEvent($exception));
@@ -170,7 +171,7 @@ class ProjectService
 
             DB::commit();
 
-            return $project->fresh(['attachments', 'proposals.attachments', 'selectedProposal.attachments', 'category', 'subCategory']);
+            return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);
 
         }catch (Exception $exception){
             DB::rollBack();
@@ -208,7 +209,7 @@ class ProjectService
 
             DB::commit();
 
-            return $project->fresh(['attachments', 'proposals.attachments', 'selectedProposal.attachments', 'category', 'subCategory']);
+            return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);
 
         } catch (Exception $exception) {
             DB::rollBack();
@@ -230,46 +231,19 @@ class ProjectService
      */
     public function acceptProposal(Project $project, Proposal $proposal): Project
     {
-        if ($project->status !== ProjectStatusEnum::PENDING->value) {
-            throw new Exception(__('Can only accept proposals for pending projects'));
-        }
-
-        if ($project->selectedProposal){
-            throw new Exception(__('Already there is an accepted proposal'));
-        }
-
-        if ($proposal->project_id !== $project->id) {
-            throw new Exception(__('Proposal does not belong to this project'));
-        }
+        // The client's choice before paying. Nothing is final and nobody is notified
+        // until the payment is captured (see hireAfterPayment); until then the client
+        // can still pick another proposal.
+        $this->assertCanChooseProposal($project, $proposal);
 
         DB::beginTransaction();
         try {
-            $project->update([
-                'selected_proposal_id' => $proposal->id
-            ]);
-
-            $proposal->update([
-                'is_selected' => true
-            ]);
-
-            UserNotifier::send($proposal->user, 'proposal_accepted',
-                ['project' => $project->title],
-                ['project_id' => $project->uuid, 'proposal_id' => $proposal->uuid],
-                'proposal_accepted:' . $proposal->uuid);
-
-            // every other freelancer who applied learns the project went to someone else
-            $project->proposals()
-                ->where('id', '!=', $proposal->id)
-                ->with('user')
-                ->get()
-                ->each(fn ($other) => UserNotifier::send($other->user, 'proposal_rejected',
-                    ['project' => $project->title],
-                    ['project_id' => $project->uuid, 'proposal_id' => $other->uuid],
-                    'proposal_rejected:' . $other->uuid));
+            $project->proposals()->where('id', '!=', $proposal->id)->update(['is_selected' => false]);
+            $project->update(['selected_proposal_id' => $proposal->id]);
 
             DB::commit();
 
-            return $project->fresh(['attachments', 'proposals.attachments', 'selectedProposal.attachments', 'category', 'subCategory']);
+            return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);
 
         } catch (Exception $exception) {
             DB::rollBack();
@@ -277,6 +251,76 @@ class ProjectService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Can the client (still) choose this proposal? Only while the project is open
+     * and has not been paid for.
+     *
+     * @throws Exception
+     */
+    public function assertCanChooseProposal(Project $project, Proposal $proposal): void
+    {
+        if ($project->status !== ProjectStatusEnum::PENDING->value) {
+            throw new Exception(__('Can only accept proposals for pending projects'));
+        }
+
+        if ($proposal->project_id !== $project->id) {
+            throw new Exception(__('Proposal does not belong to this project'));
+        }
+
+        if ($this->isPaid($project)) {
+            throw new Exception(__('Already there is an accepted proposal'));
+        }
+    }
+
+    /**
+     * The project already has an order, i.e. the client paid for a proposal.
+     */
+    public function isPaid(Project $project): bool
+    {
+        return Order::query()
+            ->where('orderable_type', Project::class)
+            ->where('orderable_id', $project->id)
+            ->exists();
+    }
+
+    /**
+     * The client paid for this proposal: the freelancer is hired.
+     * The chosen proposal becomes accepted, the others rejected, and everybody is told.
+     * Runs inside the payment transaction; notifications go out after commit.
+     */
+    public function hireAfterPayment(Project $project, Proposal $proposal): void
+    {
+        $project->update(['selected_proposal_id' => $proposal->id]);
+        $project->setRelation('selectedProposal', $proposal);
+
+        $proposal->update([
+            'is_selected' => true,
+            'status' => ProposalStatusEnum::ACCEPTED->value,
+        ]);
+
+        UserNotifier::send($proposal->user, 'proposal_accepted',
+            ['project' => $project->title],
+            ['project_id' => $project->uuid, 'proposal_id' => $proposal->uuid],
+            'proposal_accepted:' . $proposal->uuid);
+
+        // every other freelancer who applied learns the project went to someone else
+        $project->proposals()
+            ->where('id', '!=', $proposal->id)
+            ->with('user')
+            ->get()
+            ->each(function (Proposal $other) use ($project) {
+                $other->update([
+                    'is_selected' => false,
+                    'status' => $other->status === ProposalStatusEnum::PENDING->value ? ProposalStatusEnum::REJECTED->value : $other->status,
+                ]);
+
+                UserNotifier::send($other->user, 'proposal_rejected',
+                    ['project' => $project->title],
+                    ['project_id' => $project->uuid, 'proposal_id' => $other->uuid],
+                    'proposal_rejected:' . $other->uuid);
+            });
     }
 
     /**

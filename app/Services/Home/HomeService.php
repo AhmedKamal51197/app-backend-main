@@ -84,10 +84,18 @@ class HomeService
                 $query->where('id', $providerRoleId);
             })
             ->where('status', '=', UserStatusEnum::ACTIVE->value)
-            ->with('category')
-            ->whereHas('kycs', function ($query) {
+            ->whereNull('account_deleted_at')
+            ->with(['category', 'avatar', 'roles'])
+            ->withCount('publishedServices')
+            ->when(auth('api')->id(), fn ($query, $viewerId) => $query->withExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('favorite_users.user_id', $viewerId)]))
+            ->when(config('moawen.home_requires_kyc'), fn ($query) => $query->whereHas('kycs', function ($query) {
                 $query->where('status', KycStatusEnum::APPROVED->value);
-            })
+            }))
+            // verified freelancers first
+            ->withExists(['kycs as kyc_approved' => fn ($query) => $query->where('status', KycStatusEnum::APPROVED->value)])
+            ->orderByDesc('kyc_approved')
+            ->orderByDesc('published_services_count')
+            ->orderByDesc('id')
             ->paginate($perPage);
     }
 
@@ -105,9 +113,9 @@ class HomeService
             ->whereHas('attachments')
             ->whereHas('user', function ($query) {
                 $query->whereNull('account_deleted_at')
-                    ->whereHas('kycs', function ($query) {
+                    ->when(config('moawen.home_requires_kyc'), fn ($query) => $query->whereHas('kycs', function ($query) {
                         $query->where('status', KycStatusEnum::APPROVED->value);
-                    });
+                    }));
             })
             ->withCount('favorites')
             ->with(['category', 'subCategory', 'attachments', 'skills', 'skills.skill', 'user', 'user.avatar', 'user.category', 'user.roles']);

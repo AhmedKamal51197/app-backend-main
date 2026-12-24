@@ -9,6 +9,7 @@ use App\Http\Resources\Api\SubCategory\SubCategoryResource;
 use App\Http\Resources\Api\Education\EducationResource;
 use App\Http\Resources\Api\Experience\ExperienceResource;
 use App\Http\Resources\Api\Portfolio\PortfolioResource;
+use App\Http\Resources\Api\Project\ProjectResource;
 use App\Http\Resources\Api\Rate\RateResource;
 use App\Http\Resources\Api\Service\ServiceResource;
 use App\Http\Resources\Api\UserCertificate\UserCertificateResource;
@@ -45,7 +46,10 @@ class ProviderResource extends JsonResource
             'services' => ServiceResource::collection($this->whenLoaded('services')),
             'role' => $this->getRoleNames()[0],
             'kyc_verified' => $this->resource->isKycVerified(),
+            'is_favorite' => $this->resource->isFavoriteOf(auth('api')->user()),
             'category' => CategoryResource::make($this->whenLoaded('category')),
+            // Every main category of the user: the chosen one + the parents of the chosen sub-categories.
+            'categories' => CategoryResource::collection($this->mainCategories()),
             'sub_category' => SubCategoryResource::make($this->whenLoaded('subCategory')),
             'country' => CountryResource::make($this->whenLoaded('country')),
             'sub_categories' => UserSubCategoryResource::collection($this->whenLoaded('userSubCategories')),
@@ -54,6 +58,22 @@ class ProviderResource extends JsonResource
             'experiences' => ExperienceResource::collection($this->whenLoaded('experiences')),
             'certificates' => UserCertificateResource::collection($this->whenLoaded('userCertificates')),
             'rates' => RateResource::collection($this->whenLoaded('rates')),
+            // Client's public projects (empty for freelancers without projects).
+            'projects' => ProjectResource::collection($this->whenLoaded('projects')),
+            'projects_count' => $this->whenLoaded('projects', fn () => $this->projects->count()),
         ];
+    }
+
+    private function mainCategories(): \Illuminate\Support\Collection
+    {
+        $categories = collect([$this->relationLoaded('category') ? $this->category : $this->resource->category]);
+
+        if ($this->relationLoaded('userSubCategories')) {
+            foreach ($this->userSubCategories as $userSubCategory) {
+                $categories->push($userSubCategory->subCategory?->category);
+            }
+        }
+
+        return $categories->filter()->unique('id')->values();
     }
 }

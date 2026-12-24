@@ -2,6 +2,7 @@
 
 namespace App\Services\Order;
 
+use App\Models\Proposal;
 use App\Actions\Attachments\StoreAttachmentAction;
 use App\Actions\Files\GuessFileTypeAction;
 use App\Actions\Notification\NotificationAction;
@@ -141,11 +142,17 @@ class OrderService
             $commissionSetting = CommissionSetting::where([
                 'key' => 'seeker',
             ])->first();
-            $proposal = $project->selectedProposal;
+            // The proposal paid for (newer checkouts carry it), else the one chosen before paying.
+            $proposal = $checkout->proposal_id
+                ? Proposal::with('user')->find($checkout->proposal_id)
+                : $project->selectedProposal;
 
-            if (!$proposal) {
+            if (!$proposal || (int) $proposal->project_id !== (int) $project->id) {
                 throw new Exception(__('No selected proposal found for this project'));
             }
+
+            // Paid: the freelancer is hired now (accepted / rejected + notifications).
+            app(ProjectService::class)->hireAfterPayment($project, $proposal);
             $order = Order::create([
                 'price' => $proposal->price,
                 'seeker_commissions' => ($commissionSetting->value * $proposal->price),

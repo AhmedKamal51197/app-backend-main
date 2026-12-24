@@ -13,6 +13,10 @@ enum ProposalStatusEnum: string
 
     case DRAFT = 'draft';
     case PENDING = 'pending';
+    // hired: the client paid for this proposal
+    case ACCEPTED = 'accepted';
+    // the client hired another freelancer
+    case REJECTED = 'rejected';
     case IN_PROGRESS = 'in_progress';
     case COMPLETED = 'completed';
     case DISPUTED = 'disputed';

@@ -22,7 +22,8 @@ trait ApiResponse
     ): JsonResponse {
         $response = [
             'error' => false,
-            'message' => $message,
+            // Messages are written in English; __() returns the Arabic text when the app is Arabic.
+            'message' => $message === '' ? '' : __($message),
         ];
 
         // If it's a paginated result (either paginator or resource collection with pagination)
@@ -103,7 +104,7 @@ trait ApiResponse
     {
         return response()->json([
             'error' => true,
-            'message' => $message,
+            'message' => $message === null || $message === '' ? $message : __($message),
             'data' => $data,
         ], $code);
     }
@@ -115,7 +116,7 @@ trait ApiResponse
     {
         $response = [
             'error' => true,
-            'message' => $message,
+            'message' => $message === null || $message === '' ? $message : __($message),
             'data' => [],
         ];
 

@@ -47,7 +47,7 @@ class CategoryController extends BaseAdminController
      */
     public function show(Category $category): JsonResponse
     {
-        $category->load(['subCategories.image', 'image']);
+        $category->load(['subCategories.image', 'image', 'banner.attachment']);
 
         return $this->jsonSuccess(CategoryResource::make($category));
     }

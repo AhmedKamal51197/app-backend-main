@@ -32,9 +32,8 @@ class ChatService
     public function index(User $user, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
         return Chat::query()
-            ->with(['participants.category', 'chattable', 'messages' => function ($query) {
-                $query->latest()->limit(1);
-            }])
+            // lastMessage is one row per chat (a limit(1) on `messages` only kept one chat's message for the whole page)
+            ->with(['participants.category', 'participants.avatar', 'chattable', 'lastMessage.sender.avatar', 'lastMessage.attachments'])
             ->where('is_active', true)
             ->whereHas('participants', function (Builder $query) use ($user) {
                 $query->where('user_id', $user->id);
@@ -62,6 +61,11 @@ class ChatService
             $chattableId = $this->getChattableId($data);
             $chattableType = $this->getModelClassForType($type);
 
+            // Project / service chats are always between two people: the owner and the other side.
+            $otherUser = in_array($type, [ChatTypeEnum::PROJECT, ChatTypeEnum::SERVICE], true)
+                ? $this->resolveOtherParty($user, $type, $chattableId, $data['user_uuid'] ?? null)
+                : null;
+
             // Check if chat already exists
             $existingChat = Chat::where('type', $type->value)
                 ->where('chattable_type', $chattableType)
@@ -69,11 +73,23 @@ class ChatService
                 ->whereHas('participants', function (Builder $query) use ($user) {
                     $query->where('user_id', $user->id);
                 })
+                ->when($otherUser, fn ($query) => $query->whereHas('participants', fn (Builder $q) => $q->where('user_id', $otherUser->id)))
                 ->first();
+
+            // Older project/service chats were created with the owner alone: add the other side to it.
+            if (!$existingChat && $otherUser) {
+                $existingChat = Chat::where('type', $type->value)
+                    ->where('chattable_type', $chattableType)
+                    ->where('chattable_id', $chattableId)
+                    ->whereHas('participants', fn (Builder $q) => $q->where('user_id', $user->id))
+                    ->has('participants', '=', 1)
+                    ->first();
+                $existingChat?->participants()->attach($otherUser->id, ['is_admin' => false, 'joined_at' => now()]);
+            }
 
             if ($existingChat) {
                 DB::commit();
-                return $existingChat->load(['participants.category', 'chattable', 'messages.sender', 'messages.attachments']);
+                return $existingChat->load(['participants.category', 'participants.avatar', 'chattable', 'messages.sender', 'messages.attachments']);
             }
 
             // Create new chat
@@ -86,11 +102,18 @@ class ChatService
             ]);
 
             // Add participants based on chat type
-            $this->addParticipantsBasedOnType($chat, $user, $type, $chattableId);
+            if ($otherUser) {
+                $chat->participants()->attach([
+                    $user->id => ['is_admin' => false, 'joined_at' => now()],
+                    $otherUser->id => ['is_admin' => false, 'joined_at' => now()],
+                ]);
+            } else {
+                $this->addParticipantsBasedOnType($chat, $user, $type, $chattableId);
+            }
 
             DB::commit();
 
-            return $chat->load(['participants.category', 'chattable', 'messages.sender', 'messages.attachments']);
+            return $chat->load(['participants.category', 'participants.avatar', 'chattable', 'messages.sender', 'messages.attachments']);
 
         } catch (Exception $exception) {
             DB::rollBack();
@@ -151,10 +174,48 @@ class ChatService
             'user' => User::where('uuid', $data['user_uuid'])->firstOrFail()->id,
             'team' => Team::where('uuid', $data['team_uuid'])->firstOrFail()->id,
             'service' => Service::where('uuid', $data['service_uuid'])->firstOrFail()->id,
-            'part_time_job' => Job::where('uuid', $data['part_time_job_uuid'])->firstOrFail()->id,
+            'job', 'part_time_job' => Job::where('uuid', $data['part_time_job_uuid'] ?? $data['job_uuid'] ?? '')->firstOrFail()->id,
             'project' => Project::where('uuid', $data['project_uuid'])->firstOrFail()->id,
             default => throw new Exception(__('Invalid chat type')),
         };
+    }
+
+    /**
+     * The other person of a project / service chat.
+     * - a freelancer / client opening it from the project or service: the owner
+     * - the owner: the user sent in user_uuid (a proposer, the hired freelancer, a buyer);
+     *   for a project without user_uuid, the hired freelancer
+     *
+     * @throws Exception
+     */
+    private function resolveOtherParty(User $user, ChatTypeEnum $type, int $chattableId, ?string $userUuid): User
+    {
+        $owner = $type === ChatTypeEnum::PROJECT
+            ? Project::findOrFail($chattableId)
+            : Service::findOrFail($chattableId);
+        $ownerId = (int) $owner->user_id;
+
+        $other = null;
+        if ($userUuid) {
+            $other = User::where('uuid', $userUuid)->firstOrFail();
+        } elseif ($user->id !== $ownerId) {
+            $other = User::find($ownerId);
+        } elseif ($type === ChatTypeEnum::PROJECT) {
+            $other = $owner->selectedProposal?->user;
+        }
+
+        if (!$other) {
+            throw new Exception(__('User is required for user chat'));
+        }
+        if ($other->id === $user->id) {
+            throw new Exception(__('You cannot create a chat with yourself.'));
+        }
+        // One of the two must own the project / service.
+        if ($user->id !== $ownerId && $other->id !== $ownerId) {
+            throw new Exception(__('You are not a participant in this chat'));
+        }
+
+        return $other;
     }
 
     /**

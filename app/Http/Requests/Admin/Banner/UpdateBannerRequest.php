@@ -22,6 +22,8 @@ class UpdateBannerRequest extends FormRequest
             'title_en' => ['sometimes', 'string', 'max:255'],
             'description_ar' => ['sometimes', 'string'],
             'description_en' => ['sometimes', 'string'],
+            // the category whose page shows this banner (type=category)
+            'category_id' => ['nullable', 'string', 'exists:categories,uuid'],
             'attachment' => ['nullable', 'file', 'image', 'max:5120'],
         ];
     }

@@ -2,6 +2,8 @@
 
 namespace App\Services\Proposal;
 
+use Illuminate\Database\Eloquent\Builder;
+use App\Enums\ProposalStatusEnum;
 use App\Services\Notification\UserNotifier;
 use App\Actions\Attachments\StoreAttachmentAction;
 use App\Enums\ProjectStatusEnum;
@@ -26,14 +28,60 @@ class ProposalService
      *
      * @return LengthAwarePaginator
      */
-    public function index(User $user, int $perPage): LengthAwarePaginator
+    public function index(User $user, int $perPage, ?string $hireStatus = null): LengthAwarePaginator
     {
-        return Proposal::query()
+        $query = Proposal::query()
             // the project lets the app open the project details (project.id)
             ->with(['attachments', 'project.category', 'project.subCategory', 'project.user'])
-            ->where('user_id', $user->id)
-            ->orderByDesc('created_at')
-            ->paginate($perPage);
+            ->where('user_id', $user->id);
+
+        if ($hireStatus && in_array($hireStatus, self::HIRE_STATUSES, true)) {
+            $this->whereHireStatus($query, $hireStatus);
+        }
+
+        return $query->orderByDesc('created_at')->paginate($perPage);
+    }
+
+    /**
+     * Where the freelancer stands on each project he applied to ("My projects" tabs):
+     * pending   = waiting for the client
+     * active    = hired (paid), in progress, disputed or waiting for cancellation
+     * completed = done
+     * excluded  = the client hired another freelancer
+     * cancelled = the project or the order was cancelled / refunded
+     */
+    public const HIRE_STATUSES = ['pending', 'active', 'completed', 'excluded', 'cancelled'];
+
+    public function whereHireStatus(Builder $query, string $hireStatus): Builder
+    {
+        $openProject = fn ($q) => $q->where('status', ProjectStatusEnum::PENDING->value);
+
+        return match ($hireStatus) {
+            'pending' => $query->where('status', ProposalStatusEnum::PENDING->value)->whereHas('project', $openProject),
+            'active' => $query->whereIn('status', [
+                ProposalStatusEnum::ACCEPTED->value, ProposalStatusEnum::IN_PROGRESS->value,
+                ProposalStatusEnum::DISPUTED->value, ProposalStatusEnum::CANCEL_PENDING->value,
+            ]),
+            'completed' => $query->where('status', ProposalStatusEnum::COMPLETED->value),
+            'excluded' => $query->where('status', ProposalStatusEnum::REJECTED->value),
+            'cancelled' => $query->where(fn ($q) => $q
+                ->whereIn('status', [ProposalStatusEnum::CANCELLED->value, ProposalStatusEnum::REFUNDED->value])
+                ->orWhere(fn ($q) => $q->where('status', ProposalStatusEnum::PENDING->value)->whereDoesntHave('project', $openProject))),
+            default => $query,
+        };
+    }
+
+    /**
+     * Number of the freelancer's proposals in each "My projects" tab.
+     */
+    public function hireStatusCounts(User $user): array
+    {
+        $counts = ['all' => Proposal::query()->where('user_id', $user->id)->count()];
+        foreach (self::HIRE_STATUSES as $status) {
+            $counts[$status] = $this->whereHireStatus(Proposal::query()->where('user_id', $user->id), $status)->count();
+        }
+
+        return $counts;
     }
 
     /**

@@ -30,8 +30,13 @@ class StoreReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title' => ['required', 'string', 'max:1000', 'min:10'],
+            'title' => ['required', 'string', 'max:255', 'min:3'],
             'body' => ['required', 'string', 'max:1000', 'min:10'],
+            // What is reported (optional): type + its id, e.g. project + the project's id.
+            'reportable_type' => ['nullable', 'string', 'in:project,service,portfolio,user'],
+            'reportable_id' => ['nullable', 'required_with:reportable_type', 'string'],
+            // shorthand for reportable_type=project
+            'project_id' => ['nullable', 'string', 'exists:projects,uuid'],
         ];
     }
 

@@ -16,12 +16,19 @@ trait RequestFailedValidationJsonResponse
      */
     public function failedValidation(Validator $validator): mixed
     {
+        // Custom messages() are written in English: show them in the app language.
+        $errors = array_map(
+            fn (array $messages) => array_map(fn ($message) => is_string($message) ? __($message) : $message, $messages),
+            $validator->errors()->toArray()
+        );
+        $first = collect($errors)->flatten()->first();
+
         throw new HttpResponseException(
             response()->json([
                 'error' => true,
-                'message' => $validator->errors()->first(),
+                'message' => $first,
                 // Every field with its messages, e.g. { "email": ["..."] }.
-                'errors' => $validator->errors()->toArray(),
+                'errors' => $errors,
             ], Response::HTTP_UNPROCESSABLE_ENTITY)
         );
     }

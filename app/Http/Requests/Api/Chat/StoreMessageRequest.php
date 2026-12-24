@@ -33,10 +33,10 @@ class StoreMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'content' => ['required_without:attachment', 'string'],
+            'content' => ['required_without:attachments', 'nullable', 'string'],
             'type' => ['sometimes', Rule::in(MessageTypeEnum::toArray())],
             'reply_to_id' => ['nullable', 'exists:messages,id'],
-            'attachments' => ['nullable', 'array', 'max:2'],
+            'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*.file' => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,zip,rar,mp4,mov', 'max:10240'],
             'attachments.*.file_type' => [
                 'required',

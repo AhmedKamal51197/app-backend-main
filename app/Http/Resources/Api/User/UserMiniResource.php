@@ -34,7 +34,13 @@ class UserMiniResource extends JsonResource
             'role' => $this->getRoleNames()[0],
             // "Verified" badge (identity approved), for freelancers and clients alike.
             'kyc_verified' => $this->resource->isKycVerified(),
+            // Job title written by the user (falls back to the main category); show it under the name instead of the role.
             'specialization' => $this->resource->specializationTitle(),
+            // Bio for cards (the app shows the first 2 lines).
+            'about' => $this->about,
+            'services_count' => (int) ($this->published_services_count ?? $this->publishedServices()->count()),
+            // Only on lists that ask for it (freelancer cards, favourites).
+            'is_favorite' => $this->when($this->resource->getAttribute('is_favorited') !== null, fn () => (bool) $this->resource->getAttribute('is_favorited')),
             'rate' => $this->averageRate(),
             'rates_number' => $this->ratingsCount(),
             'category' => UserCategoryResource::make($this->whenLoaded('category')),
