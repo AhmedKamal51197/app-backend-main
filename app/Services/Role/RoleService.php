@@ -142,7 +142,13 @@ class RoleService
         $usersCount = $role->users()->count();
 
         if ($usersCount > 0) {
-            $newRole = Role::where('name', 'user')->first();
+            // Move the affected admins to the role chosen in the dialog (new_role_id),
+            // falling back to the default 'user' role when none was provided.
+            $newRole = !empty($data['new_role_id'])
+                ? Role::where('uuid', $data['new_role_id'])->first()
+                : null;
+
+            $newRole ??= Role::where('name', 'user')->first();
 
             if (!$newRole) {
                 throw new Exception(__("Fallback user role not found"));
@@ -336,6 +342,45 @@ class RoleService
 
         if ($role->name === 'root' && !auth()->user()?->hasRole('root')) {
             throw new HttpException(403, __('Only the main administrator can do this'));
+        }
+    }
+
+    /**
+     * Delete a supervisor: remove their roles and soft-delete the user.
+     * The root administrator is protected.
+     *
+     * @param User $user
+     *
+     * @return bool
+     *
+     * @throws Exception
+     */
+    public function deleteSupervisor(User $user): bool
+    {
+        if ($user->hasRole('root')) {
+            throw new Exception(__('Cannot delete the root administrator'));
+        }
+
+        $this->assertCanManageSupervisor($user);
+        if ((int) $user->id === (int) auth()->id()) {
+            throw new HttpException(403, __('You cannot delete your own account here'));
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $user->syncRoles([]);
+            $user->delete();
+
+            DB::commit();
+
+            return true;
+
+        } catch (Exception $exception) {
+            event(new LogExceptionEvent($exception));
+            DB::rollBack();
+
+            throw $exception;
         }
     }
 }

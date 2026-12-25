@@ -84,6 +84,8 @@ class AccessAndMoneyGuardsTest extends TestCase
             'name' => 'Support', 'email' => $support->email, 'mobile' => '500000001',
             'role_id' => DB::table('roles')->where('name', 'root')->value('uuid'),
         ])->assertStatus(403);
+        $this->deleteJson($url.$this->client->uuid.'/delete')->assertStatus(403);
+        $this->assertNotNull(User::find($this->client->id));
         $this->assertFalse(User::find($support->id)->hasRole('root'));
 
         // root still can

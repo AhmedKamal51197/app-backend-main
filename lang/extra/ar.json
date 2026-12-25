@@ -164,5 +164,6 @@
     "The refund of this order was already approved": "تمت الموافقة على استرداد مبلغ هذا الطلب مسبقًا",
     "This account is not a supervisor": "هذا الحساب ليس مشرفًا",
     "Only the main administrator can do this": "هذا الإجراء متاح للمدير العام فقط",
-    "You cannot change your own role": "لا يمكنك تغيير دورك"
+    "You cannot change your own role": "لا يمكنك تغيير دورك",
+    "You cannot delete your own account here": "لا يمكنك حذف حسابك من هنا"
 }

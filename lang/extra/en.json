@@ -166,5 +166,6 @@
     "The refund of this order was already approved": "The refund of this order was already approved",
     "This account is not a supervisor": "This account is not a supervisor",
     "Only the main administrator can do this": "Only the main administrator can do this",
-    "You cannot change your own role": "You cannot change your own role"
+    "You cannot change your own role": "You cannot change your own role",
+    "You cannot delete your own account here": "You cannot delete your own account here"
 }
