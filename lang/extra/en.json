@@ -159,5 +159,12 @@
     "Cancellation request withdrawn": "Cancellation request withdrawn",
     "There is no cancellation request to withdraw": "There is no cancellation request to withdraw",
     "Only the person who requested the cancellation can withdraw it": "Only the person who requested the cancellation can withdraw it",
-    "Cancellation request rejected": "Cancellation request rejected"
+    "Cancellation request rejected": "Cancellation request rejected",
+    "Something went wrong, please try again later": "Something went wrong, please try again later",
+    "This order was already updated, please refresh": "This order was already updated, please refresh",
+    "This request was already processed": "This request was already processed",
+    "The refund of this order was already approved": "The refund of this order was already approved",
+    "This account is not a supervisor": "This account is not a supervisor",
+    "Only the main administrator can do this": "Only the main administrator can do this",
+    "You cannot change your own role": "You cannot change your own role"
 }

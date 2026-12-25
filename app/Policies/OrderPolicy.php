@@ -23,7 +23,7 @@ class OrderPolicy
      */
     public function own(User $user, Order $order): bool
     {
-        return $order->seeker_id === $user->id
-            || $order->provider_id === $user->id;
+        return (int) $order->seeker_id === (int) $user->id
+            || (int) $order->provider_id === (int) $user->id;
     }
 }

@@ -9,5 +9,5 @@ Route::prefix('home')->middleware('auth.optional')->group(callback: function () 
     Route::get('/one-time-services', [HomeController::class, 'oneTimeServices']);
     Route::get('/part-time-services', [HomeController::class, 'partTimeServices']);
     // "أعمال المستقلين": home section (best works) and the "view all" page (search + category filter).
-    Route::get('/portfolios', [HomeController::class, 'portfolios'])->middleware('throttle:60,1');
+    Route::get('/portfolios', [HomeController::class, 'portfolios'])->middleware('throttle:60,1,home-portfolios');
 });

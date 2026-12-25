@@ -39,6 +39,8 @@ class ProjectResource extends JsonResource
             'cancellation_reason' => $this->cancellation_reason,
             // who asked to cancel, and whether the admin decided yet (null = no request)
             'cancellation' => $this->cancellationInfo($request->user()),
+            // the paid order, for its two parties: deliver, release, revision, cancel, dispute, rate
+            'order_id' => $this->orderIdFor($request->user()),
             'cancelled_at' => $this->cancelled_at,
             'completed_at' => $this->completed_at,
             'started_at' => $this->started_at,

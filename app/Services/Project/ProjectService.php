@@ -155,6 +155,13 @@ class ProjectService
             throw new Exception(__('Can only cancel pending projects'));
         }
 
+        // Paid and waiting for the freelancer: the request goes through the order, so the refund is requested too.
+        if ($checkStatus && ($order = $project->orders()->where('status', \App\Enums\OrderStatusEnum::APPROVAL_PENDING->value)->latest('id')->first())) {
+            app(\App\Services\Order\OrderService::class)->requestCancel($order, $data);
+
+            return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);
+        }
+
         DB::beginTransaction();
         try {
             $project->update([
@@ -200,12 +207,14 @@ class ProjectService
             if ((int) $project->user_id !== (int) $user->id) {
                 throw new Exception(__('Only the person who requested the cancellation can withdraw it'));
             }
+            // chosen but not paid = still open
+            $paid = $this->isPaid($project);
             $project->update([
-                'status' => $project->selectedProposal ? ProjectStatusEnum::IN_PROGRESS->value : ProjectStatusEnum::PENDING->value,
+                'status' => $paid ? ProjectStatusEnum::IN_PROGRESS->value : ProjectStatusEnum::PENDING->value,
                 'cancellation_reason' => null,
                 'cancelled_at' => null,
             ]);
-            $project->selectedProposal?->update(['status' => ProposalStatusEnum::IN_PROGRESS]);
+            $project->selectedProposal?->update(['status' => $paid ? ProposalStatusEnum::IN_PROGRESS->value : ProposalStatusEnum::PENDING->value]);
         }
 
         return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);

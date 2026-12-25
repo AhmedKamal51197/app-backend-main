@@ -29,6 +29,11 @@ class RefundRequestService
     {
         DB::beginTransaction();
         try {
+            $status = RefundRequest::query()->whereKey($refundRequest->getKey())->lockForUpdate()->toBase()->value('status');
+            if ($status !== RefundRequestStatusEnum::PENDING->value) {
+                throw new Exception(__('This request was already processed'));
+            }
+
             $refundRequest->update([
                 'status' => RefundRequestStatusEnum::APPROVED->value,
                 'released_at' => now(),
@@ -61,6 +66,11 @@ class RefundRequestService
     {
         DB::beginTransaction();
         try {
+            $status = RefundRequest::query()->whereKey($refundRequest->getKey())->lockForUpdate()->toBase()->value('status');
+            if ($status !== RefundRequestStatusEnum::PENDING->value) {
+                throw new Exception(__('This request was already processed'));
+            }
+
             $refundRequest->update([
                 'status' => RefundRequestStatusEnum::REJECTED->value,
                 'reason' => $reason !== null && $reason !== '' ? $reason : $refundRequest->reason,

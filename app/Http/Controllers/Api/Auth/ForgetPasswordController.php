@@ -38,6 +38,8 @@ class ForgetPasswordController extends BaseApiController
             function ($user, $password) {
                 $user->forceFill(['password' => Hash::make($password)])->setRememberToken(Str::random(60));
                 $user->save();
+                // sign out every session opened with the old password
+                $user->tokens()->delete();
 
                 event(new PasswordReset($user));
             }

@@ -19,6 +19,7 @@ use App\Services\Payment\Tap\TapClient;
 use App\Services\Payment\Tap\TapException;
 use App\Services\Payment\Tap\TapUnknownReferenceException;
 use App\Support\Money;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -37,6 +38,9 @@ class TapService
     public const REFUND_FLAGGED = 'flagged';
 
     private const CHARGE_CAPTURED = 'CAPTURED';
+
+    /** Captured, but the project was already paid or closed: the money goes back to the client. */
+    public const CHARGE_REFUND_NEEDED = 'REFUND_NEEDED';
 
     private const REFUND_FAILURES = ['CANCELLED', 'DECLINED', 'FAILED', 'REJECTED'];
 
@@ -121,7 +125,13 @@ class TapService
                 'gateway_status' => self::CHARGE_CAPTURED,
                 'currency' => $currency,
             ]);
-            $this->syncCharge($charge['id']);
+            try {
+                $this->syncCharge($charge['id']);
+            } catch (Throwable $exception) {
+                // The card is already charged: don't tell the client it failed (they would pay
+                // again). The webhook / tap:sync finishes the order from the saved reference.
+                report($exception);
+            }
             $url = $this->returnUrl().(str_contains($this->returnUrl(), '?') ? '&' : '?').'tap_id='.rawurlencode($charge['id']);
         }
 
@@ -131,7 +141,10 @@ class TapService
 
         $checkout->update([
             'gateway_reference' => $charge['id'],
-            'gateway_status' => strtoupper((string) ($charge['status'] ?? 'INITIATED')),
+            // a captured saved card already has its final status from syncCharge
+            ...($checkout->getAttribute('gateway_reference') ? [] : [
+                'gateway_status' => strtoupper((string) ($charge['status'] ?? 'INITIATED')),
+            ]),
             'currency' => $currency,
         ]);
 
@@ -165,6 +178,19 @@ class TapService
                 ->where('gateway_reference', $charge['id'] ?? $chargeId)
                 ->lockForUpdate()
                 ->first();
+
+            // Our request to Tap may have timed out after the charge was created: find the
+            // checkout by the uuid we sent (this payload was fetched from Tap, so it is trusted).
+            if (! $checkout && ($uuid = data_get($charge, 'metadata.checkout_uuid'))) {
+                $checkout = PaymentGatewayCheckout::query()
+                    ->where('payment_gateway', PaymentGatewaysEnum::TAP->value)
+                    ->where('uuid', $uuid)
+                    ->whereNull('gateway_reference')
+                    ->lockForUpdate()
+                    ->first();
+                $checkout?->setAttribute('gateway_reference', $charge['id'] ?? $chargeId);
+                $checkout?->setAttribute('currency', $this->currency());
+            }
 
             if (! $checkout) {
                 throw new TapUnknownReferenceException("Unknown Tap charge [{$chargeId}].");
@@ -200,7 +226,18 @@ class TapService
                     'payment_gateway' => PaymentGatewaysEnum::TAP->value,
                 ]);
 
-                $this->fulfil($checkout);
+                if ($checkout->payable instanceof Project
+                    && ! app(OrderService::class)->canFulfilProject($checkout, $checkout->payable)) {
+                    // Paid twice, or paid after the project was closed: no second order.
+                    $checkout->setAttribute('gateway_status', self::CHARGE_REFUND_NEEDED);
+                    Log::critical('Tap payment without an order: refund it with tap:refund', [
+                        'checkout' => $checkout->getAttribute('uuid'),
+                        'charge' => $charge['id'] ?? null,
+                        'amount' => $checkout->getAttribute('amount'),
+                    ]);
+                } else {
+                    $this->fulfil($checkout);
+                }
 
                 $this->rememberCard($checkout, $charge);
 
@@ -240,7 +277,7 @@ class TapService
 
             // Pending refunds reserve their amount so two refunds can never exceed the charge.
             $reservedMinor = $this->refundsOf($checkout)
-                ->whereIn('status', [self::REFUND_PENDING, self::REFUND_REFUNDED])
+                ->whereIn('status', [self::REFUND_PENDING, self::REFUND_REFUNDED, self::REFUND_FLAGGED])
                 ->get()
                 ->sum(fn (Refund $refund) => Money::toMinor($refund->getAttribute('amount'), $currency));
 
@@ -276,6 +313,14 @@ class TapService
                 'post' => ['url' => $this->webhookUrl()],
             ]);
         } catch (TapException $exception) {
+            // Timeout / Tap server error: the refund may have gone through. It stays pending (its
+            // amount reserved) so nobody refunds twice; the webhook settles it.
+            if ($exception->getPrevious() instanceof ConnectionException || $exception->getCode() >= 500) {
+                Log::critical('Tap refund with an unknown result, check it in the Tap dashboard', ['refund' => $refund->getAttribute('uuid')]);
+
+                throw $exception;
+            }
+
             $refund->update(['status' => self::REFUND_FAILED]);
 
             throw $exception;

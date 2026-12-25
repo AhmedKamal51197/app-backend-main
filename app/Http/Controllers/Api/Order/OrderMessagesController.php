@@ -36,6 +36,8 @@ class OrderMessagesController extends BaseApiController
      */
     public function store(Order $order, StoreOrderMessageRequest $request): JsonResponse
     {
+        $this->authorize('own', $order);
+
         $message = $this->service->store(request()->user(), $order, $request->validated());
 
         return $this->jsonSuccess(OrderMessageResource::make($message), __('Message created successfully'));

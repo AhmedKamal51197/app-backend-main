@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('user')->middleware('auth:api')->group(function () {
     // Account deletion by the user (blocked while orders or money are open).
     Route::get('/account/deletion-check', [AccountDeletionController::class, 'check']);
-    Route::delete('/account', [AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1');
+    Route::delete('/account', [AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1,delete-account');
 
     Route::get('/profile', [UserController::class, 'profile']);
     // Notifications: unread badge and read state.
@@ -31,7 +31,7 @@ Route::prefix('user')->middleware('auth:api')->group(function () {
     Route::delete('/payment-cards/{card}', [PaymentCardController::class, 'destroy']);
     Route::post('/payment-cards/{card}/delete', [PaymentCardController::class, 'destroy']);
     // Email change started from edit/profile: confirm the code sent to the new email.
-    Route::prefix('email')->middleware('throttle:20,1')->group(function () {
+    Route::prefix('email')->middleware('throttle:20,1,change-email')->group(function () {
         Route::post('/confirm', [EmailChangeController::class, 'confirm']);
         Route::post('/resend', [EmailChangeController::class, 'resend']);
         Route::post('/cancel', [EmailChangeController::class, 'cancel']);

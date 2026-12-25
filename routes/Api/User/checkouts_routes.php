@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 // Payment methods list is public (guest mode shows it before login);
 // throttled because every call reaches MyFatoorah.
 Route::get('checkouts/payment-methods', [MyFatoorahPaymentMethodsController::class, 'checkout'])
-    ->middleware(['auth.optional', 'throttle:60,1']);
+    ->middleware(['auth.optional', 'throttle:60,1,checkout-preview']);
 
 Route::prefix('checkouts')->middleware('auth:api')->group(callback: function () {
     Route::post('/service', [ServiceCheckoutController::class, 'checkout']);
@@ -20,6 +20,6 @@ Route::prefix('checkouts')->middleware('auth:api')->group(callback: function () 
     Route::post('/project', [ProjectCheckoutController::class, 'checkout']);
     Route::post('/project/preview', [ProjectCheckoutController::class, 'preview']);
     Route::get('/{reference}/status', [CheckoutStatusController::class, 'show'])
-        ->middleware('throttle:30,1')
+        ->middleware('throttle:30,1,checkout-status')
         ->name('checkouts.status');
 });

@@ -32,6 +32,9 @@ class UserDevice extends Model
             return;
         }
 
+        // the previous account on this phone must stop receiving its notifications here
+        User::query()->where('fcm_token', $token)->where('id', '!=', $user->getAttribute('id'))->update(['fcm_token' => null]);
+
         static::query()->updateOrCreate(
             ['token' => $token],
             array_filter([

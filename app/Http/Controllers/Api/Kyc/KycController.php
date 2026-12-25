@@ -52,6 +52,8 @@ class KycController extends BaseApiController
      */
     public function show(Kyc $kyc): JsonResponse
     {
+        abort_unless((int) $kyc->user_id === (int) auth()->id(), 404, __('Requested resource is not available, Please contact support'));
+
         $kyc->load(['attachments', 'user', 'country']);
 
         return $this->jsonSuccess(KycResource::make($kyc));

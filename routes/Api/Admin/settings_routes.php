@@ -8,7 +8,7 @@ Route::prefix('settings')->group(callback: function () {
     Route::post('/withdrawal-settings', [SettingController::class, 'updateWithdrawalSettings'])->middleware('permission:Edit Settings');
     Route::prefix('{setting}')->group(function () {
         Route::get('/', [SettingController::class, 'show']);
-        Route::post('/edit', [SettingController::class, 'update']);
-        Route::delete('/delete', [SettingController::class, 'destroy']);
+        Route::post('/edit', [SettingController::class, 'update'])->middleware('permission:settings.general');
+        Route::delete('/delete', [SettingController::class, 'destroy'])->middleware('permission:settings.general');
     });
 });

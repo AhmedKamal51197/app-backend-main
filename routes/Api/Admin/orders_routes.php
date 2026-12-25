@@ -21,6 +21,6 @@ Route::prefix('orders')->group(function () {
         Route::post('/refund', RefundOrderController::class)->middleware('permission:Refund Orders');
         Route::post('/approve-cancellation', [OrderController::class, 'approveCancellation'])->middleware('permission:Approve Order Cancellation');
         Route::post('/reject-cancellation', [OrderController::class, 'rejectCancellation'])->middleware('permission:Reject Order Cancellation');
-        Route::delete('/delete', [OrderController::class, 'delete']);
+        Route::delete('/delete', [OrderController::class, 'delete'])->middleware('permission:Delete Orders');
     });
 });

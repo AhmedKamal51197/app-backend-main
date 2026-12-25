@@ -51,6 +51,8 @@ class EducationController extends BaseApiController
      */
     public function show(Education $education): JsonResponse
     {
+        abort_unless((int) $education->user_id === (int) auth()->id(), 403, __('This action is unauthorized.'));
+
         $education->load(['educationMajor', 'educationDegree', 'image']);
 
         return $this->jsonSuccess(EducationResource::make($education));
@@ -87,6 +89,8 @@ class EducationController extends BaseApiController
      */
     public function edit(Education $education, EditEducationRequest $request): JsonResponse
     {
+        abort_unless((int) $education->user_id === (int) auth()->id(), 403, __('This action is unauthorized.'));
+
         $education = $this->service->edit($education, $request->validated());
 
         return $this->jsonSuccess(
@@ -106,6 +110,8 @@ class EducationController extends BaseApiController
      */
     public function delete(Education $education): JsonResponse
     {
+        abort_unless((int) $education->user_id === (int) auth()->id(), 403, __('This action is unauthorized.'));
+
         $this->service->delete($education);
 
         return $this->jsonSuccess(__('Education deleted successfully'));

@@ -157,5 +157,12 @@
     "Cancellation request withdrawn": "تم سحب طلب الإلغاء",
     "There is no cancellation request to withdraw": "لا يوجد طلب إلغاء لسحبه",
     "Only the person who requested the cancellation can withdraw it": "يمكن لصاحب طلب الإلغاء فقط سحبه",
-    "Cancellation request rejected": "تم رفض طلب الإلغاء"
+    "Cancellation request rejected": "تم رفض طلب الإلغاء",
+    "Something went wrong, please try again later": "حدث خطأ، يرجى المحاولة لاحقًا",
+    "This order was already updated, please refresh": "تم تحديث هذا الطلب مسبقًا، يرجى تحديث الصفحة",
+    "This request was already processed": "تمت معالجة هذا الطلب مسبقًا",
+    "The refund of this order was already approved": "تمت الموافقة على استرداد مبلغ هذا الطلب مسبقًا",
+    "This account is not a supervisor": "هذا الحساب ليس مشرفًا",
+    "Only the main administrator can do this": "هذا الإجراء متاح للمدير العام فقط",
+    "You cannot change your own role": "لا يمكنك تغيير دورك"
 }

@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use App\Traits\ApiResponse;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
@@ -99,10 +100,15 @@ class Handler extends ExceptionHandler
         if (($request->is('api/*'))|| ($request->is('admin/*'))) {
 
             if ($e instanceof AuthorizationException) {
-                return $e->render($request);
+                $errorMessage = __('This action is unauthorized.');
+                $errorCode = Response::HTTP_FORBIDDEN;
             } elseif ($e instanceof ModelNotFoundException) {
                 $errorMessage = __('Requested resource is not available, Please contact support');
                 $errorCode = Response::HTTP_NOT_FOUND;
+            } elseif ($e instanceof \PDOException || $e instanceof \Error) {
+                // SQL and code errors are logged, never shown to the user
+                $errorMessage = __('Something went wrong, please try again later');
+                $errorCode = Response::HTTP_INTERNAL_SERVER_ERROR;
             } else {
                 $errorMessage = __($e->getMessage());
                 $errorCode = $e instanceof HttpException

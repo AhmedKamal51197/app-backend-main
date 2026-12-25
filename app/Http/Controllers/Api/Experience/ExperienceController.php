@@ -50,6 +50,8 @@ class ExperienceController extends BaseApiController
      */
     public function show(Experience $experience): JsonResponse
     {
+        abort_unless((int) $experience->user_id === (int) auth()->id(), 403, __('This action is unauthorized.'));
+
         $experience->load(['image']);
 
         return $this->jsonSuccess(ExperienceResource::make($experience));
@@ -86,6 +88,8 @@ class ExperienceController extends BaseApiController
      */
     public function edit(Experience $experience, EditExperienceRequest $request): JsonResponse
     {
+        abort_unless((int) $experience->user_id === (int) auth()->id(), 403, __('This action is unauthorized.'));
+
         $experience = $this->service->edit($experience, $request->validated());
 
         return $this->jsonSuccess(
@@ -105,6 +109,8 @@ class ExperienceController extends BaseApiController
      */
     public function delete(Experience $experience): JsonResponse
     {
+        abort_unless((int) $experience->user_id === (int) auth()->id(), 403, __('This action is unauthorized.'));
+
         $this->service->delete($experience);
 
         return $this->jsonSuccess(__('Experience deleted successfully'));

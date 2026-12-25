@@ -31,6 +31,25 @@ class MyFatoorahPaymentMethodsController extends BaseApiController
      */
     public function checkout(): JsonResponse
     {
+        // Tap shows the methods on its own page: app versions that still ask for the list get
+        // one entry, so paying never depends on MyFatoorah being up.
+        if (config('tap.enabled')) {
+            return $this->jsonSuccess([
+                'status' => true,
+                'paymentMethods' => [[
+                    'PaymentMethodId' => 1,
+                    'PaymentMethodAr' => 'بطاقة',
+                    'PaymentMethodEn' => 'Card',
+                    'PaymentMethodCode' => 'tap',
+                    'IsDirectPayment' => false,
+                    'ServiceCharge' => 0,
+                    'TotalAmount' => 0,
+                    'CurrencyIso' => config('tap.currency', 'SAR'),
+                    'ImageUrl' => '',
+                ]],
+            ]);
+        }
+
         return $this->jsonSuccess($this->service->getPaymentMethods());
     }
 }

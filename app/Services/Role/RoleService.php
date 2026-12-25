@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use Exception;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -205,6 +206,7 @@ class RoleService
 
         try {
             $role = Role::where('uuid', $data['role_id'])->firstOrFail();
+            $this->assertCanGiveRole($role);
 
             $user = User::create([
                 'name' => $data['name'],
@@ -247,8 +249,12 @@ class RoleService
         try {
             $role = Role::where('uuid', $data['role_id'])->firstOrFail();
 
-            if ($role->allowed_user) {
-                throw new Exception(__('Cannot assign regular user role to supervisor'));
+            $this->assertCanManageSupervisor($user);
+            $this->assertCanGiveRole($role);
+
+            // nobody changes their own role
+            if ((int) $user->id === (int) auth()->id() && !$user->hasRole($role->name)) {
+                throw new HttpException(403, __('You cannot change your own role'));
             }
 
             $user->update([
@@ -286,9 +292,16 @@ class RoleService
         DB::beginTransaction();
 
         try {
+            $this->assertCanManageSupervisor($user);
+
             $user->update([
                 'password' => bcrypt($data['password']),
             ]);
+
+            // the old password's sessions end with it
+            if ((int) $user->id !== (int) auth()->id()) {
+                $user->tokens()->delete();
+            }
 
             DB::commit();
 
@@ -297,6 +310,32 @@ class RoleService
             DB::rollBack();
 
             throw $exception;
+        }
+    }
+
+    /**
+     * These endpoints manage dashboard accounts only (never clients or freelancers),
+     * and a root account can only be changed by a root.
+     */
+    private function assertCanManageSupervisor(User $user): void
+    {
+        if (!$user->roles()->where('allowed_user', false)->exists()) {
+            throw new HttpException(403, __('This account is not a supervisor'));
+        }
+
+        if ($user->hasRole('root') && !auth()->user()?->hasRole('root')) {
+            throw new HttpException(403, __('Only the main administrator can do this'));
+        }
+    }
+
+    private function assertCanGiveRole(Role $role): void
+    {
+        if ($role->allowed_user) {
+            throw new Exception(__('Cannot assign regular user role to supervisor'));
+        }
+
+        if ($role->name === 'root' && !auth()->user()?->hasRole('root')) {
+            throw new HttpException(403, __('Only the main administrator can do this'));
         }
     }
 }

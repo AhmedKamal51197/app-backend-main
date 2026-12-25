@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('roles')->group(callback: function () {
     Route::get('/', [RoleController::class, 'index'])->middleware('permission:Index Roles');
     Route::post('/add', [RoleController::class, 'store'])->middleware('permission:Add Roles');
-    Route::prefix('supervisor-users')->group(function () {
+    Route::prefix('supervisor-users')->middleware('permission:settings.supervisors')->group(function () {
         Route::get('/', [RoleController::class, 'supervisorUsers']);
         Route::post('/add', [RoleController::class, 'createSupervisor']);
         Route::get('/{user}', [RoleController::class, 'showSupervisorUser']);

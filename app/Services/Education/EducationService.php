@@ -114,7 +114,7 @@ class EducationService
             }
 
             // Update degree if provided
-            if (isset($data['education_degree_uuid'])) {
+            if (isset($data['education_degree_id'])) {
                 $degree = EducationDegree::where('uuid', $data['education_degree_id'])->firstOrFail();
                 $updateData['education_degree_id'] = $degree->id;
             }

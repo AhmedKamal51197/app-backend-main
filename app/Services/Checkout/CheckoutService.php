@@ -4,14 +4,12 @@ namespace App\Services\Checkout;
 
 use App\Enums\PaymentGatewaysEnum;
 use App\Events\LogExceptionEvent;
-use App\Models\CommissionSetting;
 use App\Models\PaymentGateway\PaymentGatewayCheckout;
 use App\Models\ServicePackage;
 use App\Models\User;
 use App\Services\Payment\MyFatoorahService;
 use App\Services\Payment\TapService;
 use Exception;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The service for checkout
@@ -41,17 +39,16 @@ class CheckoutService
      */
     public function checkout(ServicePackage $package, User $user, array $data): array
     {
-        DB::beginTransaction();
+        // No transaction around the gateway: once Tap may have charged the card, our
+        // checkout row must exist, whatever fails afterwards.
         try {
-
-            $commissionSetting = CommissionSetting::where([
-                'key' => 'seeker',
-            ])->first();
 
             $gateway = config('tap.enabled') ? PaymentGatewaysEnum::TAP : PaymentGatewaysEnum::MYFATOORAH;
 
             $checkout = PaymentGatewayCheckout::create([
                 'amount' => (new CheckoutPricingService())->total((float) $package->getAttribute('price')),
+                // the order is created with this price, whatever happens to the original
+                'base_price' => round((float) $package->getAttribute('price'), 2),
                 'payable_id' => $package->getAttribute('id'),
                 'payable_type' => ServicePackage::class,
                 'user_id' => $user->getAttribute('id'),
@@ -62,12 +59,9 @@ class CheckoutService
                 ? $this->tapService->checkout($user, $checkout)
                 : $this->myFatoorahService->checkout(request()->user(), $checkout, $data['payment_method_id']);
 
-            DB::commit();
-
             return $gatewayCheckout;
 
         } catch (Exception $exception) {
-            DB::rollBack();
             event(new LogExceptionEvent($exception));
 
             throw $exception;
@@ -87,7 +81,8 @@ class CheckoutService
      */
     public function walletCheckout(User $user, array $data): array
     {
-        DB::beginTransaction();
+        // No transaction around the gateway: once Tap may have charged the card, our
+        // checkout row must exist, whatever fails afterwards.
         try {
             $gateway = config('tap.enabled') ? PaymentGatewaysEnum::TAP : PaymentGatewaysEnum::MYFATOORAH;
 
@@ -103,12 +98,9 @@ class CheckoutService
                 ? $this->tapService->checkout($user, $checkout)
                 : $this->myFatoorahService->checkout($user, $checkout, $data['payment_method_id'] ?? null);
 
-            DB::commit();
-
             return $gatewayCheckout;
 
         } catch (Exception $exception) {
-            DB::rollBack();
             event(new LogExceptionEvent($exception));
 
             throw $exception;

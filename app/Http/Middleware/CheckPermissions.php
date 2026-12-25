@@ -25,6 +25,11 @@ class CheckPermissions
             throw UnauthorizedException::notLoggedIn();
         }
 
+        // root is the full-access role: a newly protected route never locks it out
+        if ($user->hasRole('root')) {
+            return $next($request);
+        }
+
         if (!in_array($permission, $user->getAllPermissions()->pluck('name')->toArray())) {
             throw UnauthorizedException::forPermissions([$permission]);
         }

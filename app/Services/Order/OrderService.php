@@ -153,9 +153,11 @@ class OrderService
 
             // Paid: the freelancer is hired now (accepted / rejected + notifications).
             app(ProjectService::class)->hireAfterPayment($project, $proposal);
+            // the price the client paid for, not the current one
+            $price = (float) ($checkout->base_price ?? $proposal->price);
             $order = Order::create([
-                'price' => $proposal->price,
-                'seeker_commissions' => ($commissionSetting->value * $proposal->price),
+                'price' => $price,
+                'seeker_commissions' => round($commissionSetting->value * $price, 2),
                 'code' => '123456',
                 'orderable_id' => $project->getAttribute('id'),
                 'orderable_type' => Project::class,
@@ -185,7 +187,7 @@ class OrderService
 
             Commission::create([
                 'title' => 'Order seeker commissions',
-                'amount' => ($commissionSetting->value * $proposal->price),
+                'amount' => round($commissionSetting->value * $price, 2),
                 'payable_id' => $order->getAttribute('id'),
                 'payable_type' => Order::class,
             ]);
@@ -241,9 +243,11 @@ class OrderService
             $seekerId = $seeker->getAttribute('id');
             $providerId = $servicePackage->service->user_id;
 
+            // the price the client paid for, not the current one
+            $price = (float) ($checkout->base_price ?? $servicePackage->price);
             $order = Order::create([
-                'price' => $servicePackage->price,
-                'seeker_commissions' => ($commissionSetting->value * $servicePackage->price),
+                'price' => $price,
+                'seeker_commissions' => round($commissionSetting->value * $price, 2),
                 'code' => '123456',
                 'orderable_id' => $servicePackage->getAttribute('id'),
                 'orderable_type' => ServicePackage::class,
@@ -274,7 +278,7 @@ class OrderService
 
             Commission::create([
                 'title' => 'Order seeker commissions',
-                'amount' => ($commissionSetting->value * $servicePackage->price),
+                'amount' => round($commissionSetting->value * $price, 2),
                 'payable_id' => $order->getAttribute('id'),
                 'payable_type' => Order::class,
             ]);
@@ -415,6 +419,7 @@ class OrderService
     {
         DB::beginTransaction();
         try {
+            $this->lock($order, [OrderStatusEnum::APPROVAL_PENDING->value]);
 
             $order->update([
                 'status' => OrderStatusEnum::IN_PROGRESS->value,
@@ -451,6 +456,7 @@ class OrderService
     {
         DB::beginTransaction();
         try {
+            $this->lock($order, [OrderStatusEnum::APPROVAL_PENDING->value]);
 
             $order->update(['status' => OrderStatusEnum::REJECTED->value]);
 
@@ -536,7 +542,15 @@ class OrderService
             }
 
 
+            $this->lock($order, [
+                OrderStatusEnum::APPROVAL_PENDING->value,
+                OrderStatusEnum::IN_PROGRESS->value,
+                OrderStatusEnum::RELEASE_PENDING->value,
+                OrderStatusEnum::REVISION->value,
+            ]);
+
             $order->update([
+                'status_before_cancel' => $order->getAttribute('status'),
                 'status' => OrderStatusEnum::CANCEL_PENDING->value,
                 'cancellation_reason' => $data['cancellation_reason'] ?? null,
                 'cancelled_by' => $cancelledBy,
@@ -587,8 +601,13 @@ class OrderService
 
         DB::beginTransaction();
         try {
+            $this->lock($order, [OrderStatusEnum::CANCEL_PENDING->value]);
+            $order->assertNotRefunded();
+            $states = $order->statesBeforeCancel();
+
             $order->update([
-                'status' => OrderStatusEnum::IN_PROGRESS->value,
+                'status' => $states['order'],
+                'status_before_cancel' => null,
                 'cancellation_reason' => null,
                 'cancelled_by' => null,
                 'disputed_by' => null,
@@ -602,11 +621,11 @@ class OrderService
 
             if ($order->orderable instanceof Project) {
                 $order->orderable->update([
-                    'status' => \App\Enums\ProjectStatusEnum::IN_PROGRESS->value,
+                    'status' => $states['project'],
                     'cancellation_reason' => null,
                     'cancelled_at' => null,
                 ]);
-                $order->orderable->selectedProposal?->update(['status' => ProposalStatusEnum::IN_PROGRESS]);
+                $order->orderable->selectedProposal?->update(['status' => $states['proposal']]);
             }
 
             DB::commit();
@@ -836,12 +855,13 @@ class OrderService
     {
         DB::beginTransaction();
         try {
+            $this->lock($order, [OrderStatusEnum::REVISION->value, OrderStatusEnum::RELEASE_PENDING->value]);
 
             $commissionSetting = CommissionSetting::where([
                 'key' => 'provider',
             ])->first();
 
-            $provider_commissions = ($order->getAttribute('price') * $commissionSetting->value);
+            $provider_commissions = round($order->getAttribute('price') * $commissionSetting->value, 2);
 
             WalletService::createWallet($order->provider, 0, ($order->getAttribute('price') - $provider_commissions), __('Order released'), $order);
 
@@ -872,5 +892,35 @@ class OrderService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Can this payment still create the project's order? Locks the project, so two payments
+     * confirmed at the same moment can't both hire. Call inside a transaction.
+     */
+    public function canFulfilProject(PaymentGatewayCheckout $checkout, Project $project): bool
+    {
+        $project = Project::query()->whereKey($project->getKey())->lockForUpdate()->first();
+
+        return $project
+            && $project->status === ProjectStatusEnum::PENDING->value
+            && !$this->projectService->isPaid($project);
+    }
+
+    /**
+     * Lock the order and re-check its status, so a double tap (or two people at once) can't
+     * run the same step twice. Call inside a transaction.
+     *
+     * @throws Exception
+     */
+    private function lock(Order $order, array $allowedStatuses): void
+    {
+        $status = Order::query()->whereKey($order->getKey())->lockForUpdate()->value('status');
+
+        if (!in_array($status, $allowedStatuses, true)) {
+            throw new Exception(__('This order was already updated, please refresh'));
+        }
+
+        $order->refresh();
     }
 }

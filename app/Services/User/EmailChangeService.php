@@ -9,6 +9,7 @@ use App\Services\EmailVerification\EmailVerificationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Changing the account email: the new address gets a code, and the email
@@ -31,6 +32,13 @@ class EmailChangeService
         if ($user->getAttribute('pending_email') === $newEmail) {
             $this->ensureCanResend($user);
         }
+
+        // Another address needs no wait (typo), but the number of codes is limited.
+        $key = 'email-change:' . $user->getKey();
+        if (RateLimiter::tooManyAttempts($key, 6)) {
+            throw OtpException::resendWait(RateLimiter::availableIn($key));
+        }
+        RateLimiter::hit($key, 3600);
 
         $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 

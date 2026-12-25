@@ -3,7 +3,7 @@
 namespace App\Http\Resources\Api\Response;
 
 use App\Http\Resources\Api\Attachment\AttachmentResource;
-use App\Http\Resources\Api\User\UserResource;
+use App\Http\Resources\Api\User\UserMiniResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,7 +22,7 @@ class ResponseResource extends JsonResource
     {
         return [
             'id' => $this->uuid,
-            'sender' => UserResource::make($this->whenLoaded('sender')),
+            'sender' => UserMiniResource::make($this->whenLoaded('sender')),
             'content' => $this->content,
             'type' => $this->type->value,
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),

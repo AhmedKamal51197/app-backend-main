@@ -47,18 +47,17 @@ class RenewOrderService
      */
     public function checkout(Order $order, User $user, array $data): array
     {
-        DB::beginTransaction();
+        // No transaction around the gateway: once Tap may have charged the card, our
+        // checkout row must exist, whatever fails afterwards.
         try {
             $package = $order->orderable;
-
-            $commissionSetting = CommissionSetting::where([
-                'key' => 'seeker_renew',
-            ])->first();
 
             $gateway = config('tap.enabled') ? PaymentGatewaysEnum::TAP : PaymentGatewaysEnum::MYFATOORAH;
 
             $checkout = PaymentGatewayCheckout::create([
                 'amount' => (new CheckoutPricingService())->total((float) $package->getAttribute('price')),
+                // the order is created with this price, whatever happens to the original
+                'base_price' => round((float) $package->getAttribute('price'), 2),
                 'payable_id' => $order->getAttribute('id'),
                 'payable_type' => Order::class,
                 'user_id' => $user->getAttribute('id'),
@@ -70,12 +69,9 @@ class RenewOrderService
                 ? app(TapService::class)->checkout($user, $checkout)
                 : $this->myFatoorahService->checkout(request()->user(), $checkout, $data['payment_method_id']);
 
-            DB::commit();
-
             return $gatewayCheckout;
 
         } catch (Exception $exception) {
-            DB::rollBack();
             event(new LogExceptionEvent($exception));
 
             throw $exception;
@@ -105,9 +101,11 @@ class RenewOrderService
                 'key' => 'seeker_renew',
             ])->first();
 
+            $price = (float) ($checkout->base_price ?? $order->orderable->price);
+
             $newOrder = Order::create([
-                'price' => $order->orderable->price,
-                'seeker_commissions' => ($commissionSetting->value * $order->orderable->price),
+                'price' => $price,
+                'seeker_commissions' => round($commissionSetting->value * $price, 2),
                 'code' => '123456',
                 'orderable_id' => $order->orderable->getAttribute('id'),
                 'orderable_type' => ServicePackage::class,

@@ -37,6 +37,8 @@ class RefundOrderController extends BaseAdminController
     {
         $allowedStatuses = [
             OrderStatusEnum::CANCELLED->value,
+            // refused by the freelancer: the client gets the money back too
+            OrderStatusEnum::REJECTED->value,
         ];
         if (in_array($order->getAttribute('status'), $allowedStatuses, true)) {
             $this->service->refund(request()->user(), $order);

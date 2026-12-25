@@ -85,6 +85,12 @@ class PaymentRequestService
     {
         DB::beginTransaction();
         try {
+            // two clicks at once must not decide (and pay) twice
+            $status = PaymentRequest::query()->whereKey($paymentRequest->getKey())->lockForUpdate()->value('status');
+            if ($status !== PaymentRequestStatusEnum::PENDING->value) {
+                throw new Exception(__('This request was already processed'));
+            }
+
             $paymentRequest->update([
                 'status' => PaymentRequestStatusEnum::APPROVED->value,
             ]);
@@ -131,6 +137,12 @@ class PaymentRequestService
     {
         DB::beginTransaction();
         try {
+            // two clicks at once must not decide (and pay) twice
+            $status = PaymentRequest::query()->whereKey($paymentRequest->getKey())->lockForUpdate()->value('status');
+            if ($status !== PaymentRequestStatusEnum::PENDING->value) {
+                throw new Exception(__('This request was already processed'));
+            }
+
             $paymentRequest->update([
                 'status' => PaymentRequestStatusEnum::REJECTED->value,
                 'notes' => $notes !== null && $notes !== '' ? $notes : $paymentRequest->notes,
@@ -169,6 +181,12 @@ class PaymentRequestService
     {
         DB::beginTransaction();
         try {
+            // one withdrawal at a time per user, against the balance as it is now
+            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            if ($user->walletBalance() < (float) $data['amount']) {
+                throw new Exception(__('No sufficient wallet balance'));
+            }
+
             // The freelancer bears the transfer fee: the wallet is debited by the
             // gross amount and net_amount is what is actually sent to the bank.
             $fee = SettingService::calculateWithdrawalFee((float) $data['amount']);

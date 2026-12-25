@@ -50,6 +50,8 @@ class PaymentRequestController extends BaseApiController
      */
     public function show(PaymentRequest $paymentRequest): JsonResponse
     {
+        abort_unless((int) $paymentRequest->user_id === (int) auth()->id(), 404, __('Requested resource is not available, Please contact support'));
+
         $paymentRequest->load(['user']);
 
         return $this->jsonSuccess(PaymentRequestResource::make($paymentRequest));

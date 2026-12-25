@@ -1,0 +1,306 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\CommissionSetting;
+use App\Models\Education;
+use App\Models\Order;
+use App\Models\PaymentGateway\PaymentGatewayCheckout;
+use App\Models\Project;
+use App\Models\Proposal;
+use App\Models\RefundRequest;
+use App\Models\User;
+use App\Services\Order\AdminOrderService;
+use App\Services\Order\OrderService;
+use App\Services\Payment\TapService;
+use App\Services\PaymentRequest\PaymentRequestService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Laravel\Passport\Passport;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/**
+ * Who may change what, and money steps that must never run twice.
+ */
+class AccessAndMoneyGuardsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $client;
+    private User $freelancer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['tap.enabled' => true, 'tap.secret_key' => 'x', 'tap.currency' => 'SAR', 'tap.merchant_id' => null]);
+        Notification::fake();
+        Http::preventStrayRequests();
+        Schema::disableForeignKeyConstraints();
+
+        foreach (['seeker' => true, 'provider' => true, 'root' => false, 'support' => false] as $name => $allowed) {
+            Role::query()->firstOrCreate(['name' => $name, 'guard_name' => 'api'], ['uuid' => (string) Str::uuid(), 'allowed_user' => $allowed]);
+        }
+        foreach (['seeker', 'provider', 'seeker_renew'] as $key) {
+            CommissionSetting::query()->updateOrCreate(['key' => $key], ['value' => 0.1]);
+        }
+
+        $this->client = $this->user('seeker');
+        $this->freelancer = $this->user('provider');
+    }
+
+    protected function tearDown(): void
+    {
+        Schema::enableForeignKeyConstraints();
+        parent::tearDown();
+    }
+
+    // -------------------------------------------------------------- dashboard
+
+    public function test_a_support_supervisor_cannot_take_over_accounts(): void
+    {
+        $root = $this->user('root');
+        $support = $this->user('support');
+        Passport::actingAs($support);
+        $url = '/admin/v1/roles/supervisor-users/';
+
+        $this->postJson($url.$root->uuid.'/update-password', $this->passwords())->assertStatus(403);
+
+        // even with the supervisors permission, root and clients stay out of reach
+        Role::findByName('support', 'api')->givePermissionTo(
+            Permission::query()->firstOrCreate(['name' => 'settings.supervisors', 'guard_name' => 'api'], ['uuid' => (string) Str::uuid()])
+        );
+        $support = User::find($support->id);
+        Passport::actingAs($support);
+        $this->postJson($url.$root->uuid.'/update-password', $this->passwords())->assertStatus(403);
+        $this->postJson($url.$this->client->uuid.'/update-password', $this->passwords())->assertStatus(403);
+        $this->postJson($url.$support->uuid.'/edit', [
+            'name' => 'Support', 'email' => $support->email, 'mobile' => '500000001',
+            'role_id' => DB::table('roles')->where('name', 'root')->value('uuid'),
+        ])->assertStatus(403);
+        $this->assertFalse(User::find($support->id)->hasRole('root'));
+
+        // root still can
+        Passport::actingAs($root);
+        $this->postJson($url.$support->uuid.'/update-password', $this->passwords())->assertOk();
+    }
+
+    public function test_a_supervisor_without_permission_cannot_delete_users(): void
+    {
+        Passport::actingAs($this->user('support'));
+
+        $this->deleteJson('/admin/v1/users/'.$this->client->uuid.'/delete')->assertStatus(403);
+        $this->assertNotNull(User::find($this->client->id));
+    }
+
+    // -------------------------------------------------------------- own records
+
+    public function test_only_the_owner_changes_an_education(): void
+    {
+        $education = Education::create(['title' => 'BSc', 'user_id' => $this->freelancer->id, 'major' => 'CS', 'education_degree_id' => 1]);
+
+        Passport::actingAs($this->client);
+        $this->deleteJson('/api/v1/educations/'.$education->uuid.'/delete')->assertStatus(403);
+        $this->assertNotNull(Education::find($education->id));
+
+        Passport::actingAs($this->freelancer);
+        $this->deleteJson('/api/v1/educations/'.$education->uuid.'/delete')->assertOk();
+    }
+
+    public function test_only_the_parties_get_the_order_id(): void
+    {
+        [$project, $proposal] = $this->project();
+        $project->update(['selected_proposal_id' => $proposal->id]);
+        $order = $this->order($project, 'in_progress');
+
+        $this->assertSame($order->uuid, $project->orderIdFor($this->client));
+        $this->assertSame($order->uuid, $project->orderIdFor($this->freelancer));
+        $this->assertNull($project->orderIdFor($this->user('provider')));
+        $this->assertNull($project->orderIdFor(null));
+    }
+
+    // -------------------------------------------------------------- payments
+
+    public function test_the_order_keeps_the_price_that_was_paid(): void
+    {
+        [$project, $proposal] = $this->project();
+        $checkout = $this->checkout($project, $proposal, 'chg_1');
+        $proposal->update(['price' => 9000]);
+
+        $this->capture($checkout);
+
+        $order = Order::firstOrFail();
+        $this->assertEquals(100, $order->price);
+        $this->assertEquals(10, $order->seeker_commissions);
+    }
+
+    public function test_a_project_paid_twice_gets_one_order_and_a_refund_flag(): void
+    {
+        [$project, $proposal] = $this->project();
+        $first = $this->checkout($project, $proposal, 'chg_1');
+        $second = $this->checkout($project, $proposal, 'chg_2');
+
+        $this->capture($first);
+        $this->capture($second);
+
+        $this->assertSame(1, Order::count());
+        $this->assertSame(TapService::CHARGE_REFUND_NEEDED, $second->fresh()->gateway_status);
+    }
+
+    public function test_a_charge_whose_creation_timed_out_is_matched_by_uuid(): void
+    {
+        [$project, $proposal] = $this->project();
+        $checkout = $this->checkout($project, $proposal, null);
+
+        $this->capture($checkout, 'chg_late');
+
+        $this->assertSame(1, Order::count());
+        $this->assertSame('chg_late', $checkout->fresh()->gateway_reference);
+    }
+
+    public function test_release_pays_the_freelancer_once(): void
+    {
+        [$project] = $this->project();
+        $order = $this->order($project, 'release_pending');
+        $sameOrder = Order::find($order->id); // second tap, loaded before the first finished
+
+        app(OrderService::class)->release($order);
+        $this->assertThrows(fn () => app(OrderService::class)->release($sameOrder));
+
+        $this->assertEquals(90, $this->freelancer->walletBalance());
+    }
+
+    public function test_withdrawals_cannot_exceed_the_balance(): void
+    {
+        [$project] = $this->project();
+        app(OrderService::class)->release($this->order($project, 'release_pending'));
+        $service = app(PaymentRequestService::class);
+
+        $request = $service->store($this->freelancer, ['amount' => 90]);
+        $this->assertThrows(fn () => $service->store($this->freelancer, ['amount' => 90]));
+        $this->assertEquals(0, $this->freelancer->walletBalance());
+
+        $stale = $request->fresh();
+        $service->reject($request->fresh());
+        $this->assertThrows(fn () => $service->reject($stale));
+        $this->assertEquals(90, $this->freelancer->walletBalance());
+    }
+
+    // -------------------------------------------------------------- cancelling
+
+    public function test_cancelling_a_paid_project_asks_for_the_refund_and_can_be_withdrawn(): void
+    {
+        [$project, $proposal] = $this->project();
+        $this->capture($this->checkout($project, $proposal, 'chg_1'));
+        Passport::actingAs($this->client);
+
+        $this->postJson('/api/v1/projects/'.$project->uuid.'/cancel', ['cancellation_reason' => 'Changed my mind about it'])->assertOk();
+        $this->assertSame('cancel_pending', Order::first()->status);
+        $this->assertSame(1, RefundRequest::count());
+
+        $this->postJson('/api/v1/projects/'.$project->uuid.'/cancel/withdraw')->assertOk();
+        $this->assertSame('approval_pending', Order::first()->status);
+        $this->assertSame('pending', $project->fresh()->status);
+        $this->assertSame(0, RefundRequest::count());
+    }
+
+    public function test_an_approved_refund_cannot_be_followed_by_a_live_order(): void
+    {
+        [$project] = $this->project();
+        $order = $this->order($project, 'cancel_pending');
+        RefundRequest::create(['amount' => 100, 'refundable_id' => $order->id, 'refundable_type' => Order::class, 'status' => 'approved', 'reason' => 'x']);
+
+        $this->assertThrows(fn () => app(OrderService::class)->withdrawCancel($order, $this->client));
+        $this->assertThrows(fn () => app(AdminOrderService::class)->rejectCancellation($order));
+        $this->assertSame('cancel_pending', $order->fresh()->status);
+    }
+
+    // -------------------------------------------------------------- limits
+
+    public function test_routes_do_not_share_their_request_counter(): void
+    {
+        for ($i = 0; $i < 25; $i++) {
+            $this->getJson('/api/v1/home/portfolios')->assertOk();
+        }
+
+        // 20 per minute here: it used to be blocked by the 25 requests above
+        $this->assertNotSame(429, $this->postJson('/api/auth/register/start', [])->status());
+    }
+
+    public function test_login_guessing_is_limited(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/auth/login', ['email' => 'a@example.com', 'password' => 'wrong-pass'.$i]);
+        }
+
+        $this->postJson('/api/auth/login', ['email' => 'a@example.com', 'password' => 'wrong-pass'])->assertStatus(429);
+        $this->assertNotSame(429, $this->postJson('/api/auth/login', ['email' => 'b@example.com', 'password' => 'wrong-pass'])->status());
+    }
+
+    // -------------------------------------------------------------- helpers
+
+    private function passwords(): array
+    {
+        return ['password' => 'New-pass-123', 'password_confirmation' => 'New-pass-123'];
+    }
+
+    private function user(string $role): User
+    {
+        $user = User::create([
+            'name' => 'User '.$role, 'email' => Str::random(10).'@example.com',
+            'password' => bcrypt('secret-password'), 'active' => true, 'email_verified_at' => now(),
+        ]);
+        $user->assignRole($role);
+
+        return $user->fresh();
+    }
+
+    /** @return array{0: Project, 1: Proposal} */
+    private function project(): array
+    {
+        $project = Project::create([
+            'title' => 'Test project', 'description' => 'Test', 'status' => 'pending', 'is_approved' => true,
+            'min_price' => 50, 'max_price' => 10000, 'time' => 5, 'user_id' => $this->client->id, 'category_id' => 1, 'sub_category_id' => 1,
+        ]);
+        $proposal = Proposal::create([
+            'project_id' => $project->id, 'user_id' => $this->freelancer->id, 'price' => 100, 'time' => 5, 'description' => 'Test', 'status' => 'pending',
+        ]);
+
+        return [$project->fresh(), $proposal->fresh()];
+    }
+
+    private function order(Project $project, string $status): Order
+    {
+        return Order::create([
+            'price' => 100, 'time' => 5, 'seeker_commissions' => 10, 'code' => '1', 'status' => $status,
+            'orderable_id' => $project->id, 'orderable_type' => Project::class,
+            'seeker_id' => $this->client->id, 'provider_id' => $this->freelancer->id, 'category_id' => 1, 'sub_category_id' => 1,
+        ])->fresh();
+    }
+
+    private function checkout(Project $project, Proposal $proposal, ?string $reference): PaymentGatewayCheckout
+    {
+        return PaymentGatewayCheckout::create([
+            'amount' => 110, 'base_price' => 100, 'payable_id' => $project->id, 'payable_type' => Project::class,
+            'proposal_id' => $proposal->id, 'user_id' => $this->client->id, 'payment_gateway' => 'tap',
+            'gateway_reference' => $reference, 'currency' => 'SAR',
+        ]);
+    }
+
+    private function capture(PaymentGatewayCheckout $checkout, ?string $id = null): void
+    {
+        $id ??= $checkout->gateway_reference;
+        Http::fake(['*/charges/'.$id => Http::response([
+            'id' => $id, 'status' => 'CAPTURED', 'amount' => 110, 'currency' => 'SAR',
+            'metadata' => ['checkout_uuid' => $checkout->uuid],
+        ])]);
+
+        app(TapService::class)->syncCharge($id);
+    }
+}

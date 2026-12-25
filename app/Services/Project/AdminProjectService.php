@@ -255,7 +255,8 @@ class AdminProjectService
 
         DB::beginTransaction();
         try {
-            $previousStatus = $project->selectedProposal ? ProjectStatusEnum::IN_PROGRESS->value : ProjectStatusEnum::PENDING->value;
+            $paid = app(ProjectService::class)->isPaid($project);
+            $previousStatus = $paid ? ProjectStatusEnum::IN_PROGRESS->value : ProjectStatusEnum::PENDING->value;
 
             $project->update([
                 'status' => $previousStatus,
@@ -265,7 +266,7 @@ class AdminProjectService
 
             if ($project->selectedProposal) {
                 $project->selectedProposal->update([
-                    'status' => ProposalStatusEnum::IN_PROGRESS,
+                    'status' => $paid ? ProposalStatusEnum::IN_PROGRESS->value : ProposalStatusEnum::PENDING->value,
                 ]);
             }
 

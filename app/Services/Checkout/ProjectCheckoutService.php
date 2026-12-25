@@ -4,7 +4,6 @@ namespace App\Services\Checkout;
 
 use App\Enums\PaymentGatewaysEnum;
 use App\Events\LogExceptionEvent;
-use App\Models\CommissionSetting;
 use App\Models\PaymentGateway\PaymentGatewayCheckout;
 use App\Models\Project;
 use App\Models\Proposal;
@@ -12,7 +11,6 @@ use App\Models\User;
 use App\Services\Payment\MyFatoorahService;
 use App\Services\Payment\TapService;
 use Exception;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The service for proposal checkout
@@ -42,16 +40,17 @@ class ProjectCheckoutService
      */
     public function checkout(Project $project, User $user, array $data, ?Proposal $proposal = null): array
     {
-        DB::beginTransaction();
+        // No transaction around the gateway: once Tap may have charged the card, our
+        // checkout row must exist, whatever fails afterwards.
         try {
-            $commissionSetting = CommissionSetting::where('key', 'seeker')->first();
-
             $proposal = $proposal ?? $project->selectedProposal;
 
             $gateway = config('tap.enabled') ? PaymentGatewaysEnum::TAP : PaymentGatewaysEnum::MYFATOORAH;
 
             $checkout = PaymentGatewayCheckout::create([
                 'amount' => (new CheckoutPricingService())->total((float) $proposal->price),
+                // the order is created with this price, whatever happens to the original
+                'base_price' => round((float) $proposal->price, 2),
                 'payable_id' => $project->id,
                 'payable_type' => Project::class,
                 // the freelancer hired when this payment succeeds
@@ -64,12 +63,9 @@ class ProjectCheckoutService
                 ? $this->tapService->checkout($user, $checkout)
                 : $this->myFatoorahService->checkout($user, $checkout, $data['payment_method_id']);
 
-            DB::commit();
-
             return $gatewayCheckout;
 
         } catch (Exception $exception) {
-            DB::rollBack();
             event(new LogExceptionEvent($exception));
 
             throw $exception;

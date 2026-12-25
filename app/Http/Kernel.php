@@ -80,6 +80,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\UseApiGuard::class,
             EnsureFrontendRequestsAreStateful::class,
             'throttle:api',
+            \App\Http\Middleware\CapPageLimit::class,
             SubstituteBindings::class,
             Localization::class,
             AppLocalMiddleware::class,

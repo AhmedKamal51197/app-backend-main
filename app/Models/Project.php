@@ -172,4 +172,20 @@ class Project extends Model
     {
         return $this->morphMany(Chat::class, 'chattable');
     }
+
+    /**
+     * The uuid of the project's order when the viewer is its client or freelancer.
+     */
+    public function orderIdFor(?User $viewer): ?string
+    {
+        // nobody chosen yet = nothing paid (most projects in lists: no query)
+        if (!$viewer || !$this->selected_proposal_id) {
+            return null;
+        }
+
+        return $this->orders()
+            ->where(fn ($query) => $query->where('seeker_id', $viewer->id)->orWhere('provider_id', $viewer->id))
+            ->latest('id')
+            ->value('uuid');
+    }
 }

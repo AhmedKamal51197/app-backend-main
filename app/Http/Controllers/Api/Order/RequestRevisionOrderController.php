@@ -42,7 +42,7 @@ class RequestRevisionOrderController extends BaseApiController
         ];
         if (in_array($order->getAttribute('status'), $allowedStatuses, true)) {
             if ($this->service->isSeeker(request()->user(), $order)) {
-                if ($order->getAttribute('allowed_revisions') > $order->getAttribute('revisions')) {
+                if ($order->getAttribute('unlimited_revisions') || $order->getAttribute('allowed_revisions') > $order->getAttribute('revisions')) {
                     $this->service->requestRevision($order, $request->validated());
                 } else {
                     return $this->jsonError(__('No more revisions allowed'));

@@ -83,6 +83,8 @@ class ResetPasswordController extends BaseApiController
             // The code reached this inbox, so the email is confirmed too.
             'email_verified_at' => $user->getAttribute('email_verified_at') ?? now(),
         ])->save();
+        // sign out every session opened with the old password
+        $user->tokens()->delete();
 
         return $this->jsonSuccess([], __('Password reset successfully'));
     }

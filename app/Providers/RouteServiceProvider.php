@@ -58,6 +58,12 @@ class RouteServiceProvider extends ServiceProvider
      */
     protected function configureRateLimiting(): void
     {
+        // Password guessing: few tries per account, more per network (offices share an IP).
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(10)->by('login:' . mb_strtolower((string) $request->input('email')) . '|' . $request->ip()),
+            Limit::perMinute(60)->by('login-ip:' . $request->ip()),
+        ]);
+
         // Separate buckets: one dashboard page fires many requests at once and
         // must not use up the app's limit (or be blocked by it).
         RateLimiter::for('api', function (Request $request) {

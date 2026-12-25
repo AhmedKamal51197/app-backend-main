@@ -18,6 +18,6 @@ Route::prefix('users')->group(function () {
         Route::get('/kyc', [UserDetailsController::class, 'kycs'])->middleware('permission:Index KYC');
         Route::get('/services', [UserDetailsController::class, 'services'])->middleware('permission:Index Services');
         Route::post('/toggle-active', [UsersController::class, 'toggleActive'])->middleware('permission:Toggle User Status');
-        Route::delete('/delete', [UsersController::class, 'delete']);
+        Route::delete('/delete', [UsersController::class, 'delete'])->middleware('permission:Delete Users');
     });
 });

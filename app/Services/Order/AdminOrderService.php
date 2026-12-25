@@ -182,6 +182,11 @@ class AdminOrderService
     {
         DB::beginTransaction();
         try {
+            $status = Order::query()->whereKey($order->getKey())->lockForUpdate()->value('status');
+            if (!in_array($status, [OrderStatusEnum::CANCELLED->value, OrderStatusEnum::REJECTED->value], true)) {
+                throw new Exception(__('This order was already updated, please refresh'));
+            }
+
             OrderHistory::create([
                 'order_id' => $order->getAttribute('id'),
                 'initiator_id' => $user->getAttribute('id'),
@@ -351,8 +356,12 @@ class AdminOrderService
 
         DB::beginTransaction();
         try {
+            $order->assertNotRefunded();
+            $states = $order->statesBeforeCancel();
+
             $order->update([
-                'status' => OrderStatusEnum::IN_PROGRESS->value
+                'status' => $states['order'],
+                'status_before_cancel' => null,
             ]);
 
             // The refund asked with the cancellation will not happen.
@@ -365,13 +374,13 @@ class AdminOrderService
             if ($order->orderable instanceof Project) {
 
                 $order->orderable->update([
-                    'status' => ProjectStatusEnum::IN_PROGRESS->value,
+                    'status' => $states['project'],
                     'cancellation_reason' => null,
                     'cancelled_at' => null
                 ]);
 
                 if ($order->orderable->selectedProposal) {
-                    $order->orderable->selectedProposal->update(['status' => ProposalStatusEnum::IN_PROGRESS]);
+                    $order->orderable->selectedProposal->update(['status' => $states['proposal']]);
                 }
             }
 

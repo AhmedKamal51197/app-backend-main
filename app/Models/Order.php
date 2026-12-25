@@ -195,4 +195,40 @@ class Order extends Model
     {
         return $this->hasOne(Chat::class);
     }
+
+    /**
+     * Where the order, its project and the hired proposal go back to when a cancel
+     * request is withdrawn or rejected.
+     *
+     * @return array{order: string, project: string, proposal: string}
+     */
+    public function statesBeforeCancel(): array
+    {
+        $order = $this->getAttribute('status_before_cancel') ?: \App\Enums\OrderStatusEnum::IN_PROGRESS->value;
+        $waiting = $order === \App\Enums\OrderStatusEnum::APPROVAL_PENDING->value;
+
+        return [
+            'order' => $order,
+            'project' => $waiting ? \App\Enums\ProjectStatusEnum::PENDING->value : \App\Enums\ProjectStatusEnum::IN_PROGRESS->value,
+            'proposal' => $waiting ? \App\Enums\ProposalStatusEnum::ACCEPTED->value : \App\Enums\ProposalStatusEnum::IN_PROGRESS->value,
+        ];
+    }
+
+    /**
+     * Once the refund is approved the order can't come back to life (it would pay both sides).
+     *
+     * @throws \Exception
+     */
+    public function assertNotRefunded(): void
+    {
+        $refunded = RefundRequest::query()
+            ->where('refundable_type', self::class)
+            ->where('refundable_id', $this->getKey())
+            ->where('status', \App\Enums\RefundRequestStatusEnum::APPROVED->value)
+            ->exists();
+
+        if ($refunded) {
+            throw new \Exception(__('The refund of this order was already approved'));
+        }
+    }
 }
