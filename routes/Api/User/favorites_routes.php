@@ -8,5 +8,8 @@ Route::prefix('favorites')->middleware('auth:api')->group(function () {
     Route::prefix('{service}')->group(function () {
         Route::post('/add', [FavoriteServiceController::class, 'store']);
         Route::delete('/delete', [FavoriteServiceController::class, 'delete']);
+        // also POST (some clients can't send DELETE)
+        Route::post('/delete', [FavoriteServiceController::class, 'delete']);
+        Route::post('/toggle', [FavoriteServiceController::class, 'toggle']);
     });
 });

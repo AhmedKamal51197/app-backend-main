@@ -27,6 +27,21 @@ class StoreReportRequest extends FormRequest
      *
      * @return array<string, mixed>
      */
+    /**
+     * The freelancer app may send the id of its proposal instead of the project's:
+     * read it as that proposal's project.
+     */
+    protected function prepareForValidation(): void
+    {
+        $id = $this->input('project_id');
+        if ($id && !\App\Models\Project::query()->where('uuid', $id)->exists()) {
+            $projectId = \App\Models\Proposal::query()->where('uuid', $id)->first()?->project?->uuid;
+            if ($projectId) {
+                $this->merge(['project_id' => $projectId]);
+            }
+        }
+    }
+
     public function rules(): array
     {
         return [

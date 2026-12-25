@@ -50,10 +50,10 @@ class FavoriteServiceController extends BaseApiController
      */
     public function store(Service $service): JsonResponse
     {
-        if ($this->service->getFavorite(request()->user(), $service)) {
-            return $this->jsonError(__('This service already added to favorite'));
+        // already a favourite: nothing to do, same answer (a repeated tap is not an error)
+        if (!$this->service->getFavorite(request()->user(), $service)) {
+            $this->service->store(request()->user(), $service);
         }
-        $this->service->store(request()->user(), $service);
 
         return $this->jsonSuccess([], __('Added to favorite successfully'));
     }
@@ -69,12 +69,28 @@ class FavoriteServiceController extends BaseApiController
      */
     public function delete(Service $service): JsonResponse
     {
-        if (!($this->service->getFavorite(request()->user(), $service))) {
-            return $this->jsonError(__('This service is not in favorite'));
+        if ($this->service->getFavorite(request()->user(), $service)) {
+            $this->service->delete(request()->user(), $service);
         }
 
-        $this->service->delete(request()->user(), $service);
-
         return $this->jsonSuccess([], __('Service removed from favorites successfully'));
+    }
+
+    /**
+     * Add or remove in one call; the answer says the new state.
+     */
+    public function toggle(Service $service): JsonResponse
+    {
+        $user = request()->user();
+
+        if ($this->service->getFavorite($user, $service)) {
+            $this->service->delete($user, $service);
+
+            return $this->jsonSuccess(['is_favorite' => false], __('Removed from favorites'));
+        }
+
+        $this->service->store($user, $service);
+
+        return $this->jsonSuccess(['is_favorite' => true], __('Added to favorites'));
     }
 }

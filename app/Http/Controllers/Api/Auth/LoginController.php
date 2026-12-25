@@ -21,14 +21,15 @@ class LoginController extends BaseApiController
     {
         $credentials = request(['email', 'password']);
 
-        if (!Auth::attempt($credentials)) {
+        // Password check on the session guard (API requests use the token guard by default).
+        if (!Auth::guard('web')->attempt($credentials)) {
             return $this->jsonError(
                 message: __('Unauthorized, Incorrect email or password'),
                 code: Response::HTTP_UNAUTHORIZED
             );
         }
 
-        $user = $request->user();
+        $user = Auth::guard('web')->user();
 
         // A deleted account never signs in again (the email frees up after
         // the grace period, when the personal data is wiped).
