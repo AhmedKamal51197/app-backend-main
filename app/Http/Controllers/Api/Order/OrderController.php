@@ -52,9 +52,9 @@ class OrderController extends BaseApiController
         $this->authorize('own', $order);
 
         if ($order->orderable instanceof Project){
-            $order->load(['orderable', 'orderable.attachments', 'seeker', 'provider', 'messages', 'attachments', 'category', 'subCategory', 'rates', 'rates.user', 'rates.ratedUser']);
+            $order->load(['orderable', 'orderable.attachments', 'histories', 'seeker', 'provider', 'messages', 'attachments', 'category', 'subCategory', 'rates', 'rates.user', 'rates.ratedUser']);
         }else{
-            $order->load(['orderable', 'orderable.service', 'orderable.service.attachments', 'seeker', 'provider', 'messages', 'attachments', 'category', 'subCategory', 'rates', 'rates.user', 'rates.ratedUser']);
+            $order->load(['orderable', 'orderable.service', 'orderable.service.attachments', 'orderable.service.skills.skill', 'orderable.service.category', 'orderable.service.subCategory', 'histories', 'seeker', 'provider', 'messages', 'attachments', 'category', 'subCategory', 'rates', 'rates.user', 'rates.ratedUser']);
         }
         return $this->jsonSuccess(OrderResource::make($order));
     }
@@ -86,7 +86,7 @@ class OrderController extends BaseApiController
     {
         $this->authorize('own', $order);
 
-        $order->load(['orderable', 'orderable.service', 'orderable.service.attachments', 'seeker', 'provider', 'messages', 'attachments', 'renewals', 'renewals.histories']);
+        $order->load(['orderable', 'orderable.service', 'orderable.service.attachments', 'orderable.service.skills.skill', 'orderable.service.category', 'orderable.service.subCategory', 'histories', 'seeker', 'provider', 'messages', 'attachments', 'renewals', 'renewals.histories']);
 
         return $this->jsonSuccess(OrderResource::make($order));
     }

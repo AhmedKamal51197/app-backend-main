@@ -24,6 +24,7 @@ class Order extends Model
         'approved_at' => 'datetime',
         'released_at' => 'datetime',
         'cancelled_at' => 'datetime',
+        'cancel_requested_at' => 'datetime',
         'completed_at' => 'datetime',
         'disputed_at' => 'datetime',
         'refunded_at' => 'datetime',
@@ -230,5 +231,35 @@ class Order extends Model
         if ($refunded) {
             throw new \Exception(__('The refund of this order was already approved'));
         }
+    }
+
+    /**
+     * The cancel request on this order, for the app (null = none).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function cancellationInfo(?User $viewer): ?array
+    {
+        $state = match ($this->status) {
+            \App\Enums\OrderStatusEnum::CANCEL_PENDING->value => 'pending',
+            \App\Enums\OrderStatusEnum::CANCELLED->value => 'approved',
+            default => null,
+        };
+        if ($state === null) {
+            return null;
+        }
+
+        $byProvider = $this->cancelled_by === 'provider';
+        $requester = $byProvider ? $this->provider : $this->seeker;
+
+        return [
+            'state' => $state,
+            'requested_by' => $byProvider ? 'freelancer' : 'client',
+            'requester' => $requester ? ['id' => $requester->uuid, 'name' => $requester->name] : null,
+            'reason' => $this->cancellation_reason,
+            'requested_at_iso' => $this->cancel_requested_at?->toIso8601String(),
+            // the requester can withdraw while the admin hasn't decided
+            'can_withdraw' => $state === 'pending' && $viewer && $requester && (int) $viewer->id === (int) $requester->id,
+        ];
     }
 }

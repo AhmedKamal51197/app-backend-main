@@ -35,6 +35,9 @@ class UsersResource extends JsonResource
             'id' => $this->uuid,
             'name' => $this->name,
             'username' => $this->username,
+            // job title (a freelancer who wrote none gets the main category)
+            'specialization' => $this->resource->specializationTitle(),
+            'joined_at_iso' => $this->created_at?->toIso8601String(),
             'about' => $this->about,
             'email' => $this->email,
             'mobile' => $this->mobile,

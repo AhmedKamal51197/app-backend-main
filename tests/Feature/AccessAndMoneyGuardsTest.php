@@ -223,6 +223,64 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->assertSame('cancel_pending', $order->fresh()->status);
     }
 
+    // -------------------------------------------------------------- order details
+
+    public function test_order_details_cover_delivery_dates_cancellation_and_rating(): void
+    {
+        $serviceId = DB::table('services')->insertGetId([
+            'uuid' => (string) Str::uuid(), 'title' => 'Logo design', 'description' => 'Test', 'category_id' => 1, 'sub_category_id' => 1,
+            'user_id' => $this->freelancer->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $packageId = DB::table('service_packages')->insertGetId([
+            'uuid' => (string) Str::uuid(), 'price' => 100, 'days' => 5, 'revisions' => 2, 'service_id' => $serviceId, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $order = Order::create([
+            'price' => 100, 'seeker_commissions' => 10, 'code' => '1', 'status' => 'approval_pending', 'time' => 5, 'allowed_revisions' => 2,
+            'orderable_id' => $packageId, 'orderable_type' => \App\Models\ServicePackage::class,
+            'seeker_id' => $this->client->id, 'provider_id' => $this->freelancer->id, 'category_id' => 1, 'sub_category_id' => 1,
+        ]);
+        $url = '/api/v1/orders/'.$order->uuid;
+
+        Passport::actingAs($this->freelancer);
+        $this->postJson($url.'/approve')->assertOk();
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.status', 'in_progress')->assertJsonPath('data.delivery', null)->assertJsonPath('data.cancellation', null)
+            ->assertJsonPath('data.orderable.service.title', 'Logo design')->assertJsonPath('data.seeker.id', $this->client->uuid)
+            ->assertJsonStructure(['data' => ['started_at_iso', 'orderable' => ['service' => ['skills', 'attachments']]]]);
+
+        // released before delivery: refused
+        Passport::actingAs($this->client);
+        $this->postJson($url.'/release')->assertStatus(400);
+        $this->postJson($url.'/cancel-request', ['cancellation_reason' => 'I no longer need this service'])->assertOk();
+        $this->getJson($url)->assertJsonPath('data.cancellation.state', 'pending')
+            ->assertJsonPath('data.cancellation.requested_by', 'client')->assertJsonPath('data.cancellation.can_withdraw', true);
+        Passport::actingAs($this->freelancer);
+        $this->getJson($url)->assertJsonPath('data.cancellation.can_withdraw', false);
+        Passport::actingAs($this->client);
+        $this->postJson($url.'/cancel-request/withdraw')->assertOk()->assertJsonPath('data.status', 'in_progress');
+
+        app(OrderService::class)->requestRelease($order->fresh(), ['details' => 'First version']);
+        $this->postJson($url.'/request-revision', ['details' => 'Please change the colour'])->assertOk()->assertJsonPath('data.status', 'revision');
+        app(OrderService::class)->requestRelease($order->fresh(), ['details' => 'Second version']);
+        $this->getJson($url)->assertJsonPath('data.delivery.message', 'Second version')->assertJsonPath('data.delivery.attachments', []);
+
+        $this->postJson($url.'/release')->assertOk();
+        $this->postJson($url.'/rate', ['rate' => 5])->assertOk();
+        $done = $this->getJson($url)->assertJsonPath('data.status', 'completed')->assertJsonPath('data.rates.0.user.id', $this->client->uuid)->json('data');
+        $this->assertNotNull($done['released_at_iso']);
+        $this->assertNotNull($done['completed_at_iso']);
+    }
+
+    public function test_dashboard_user_details_have_job_title_and_join_date(): void
+    {
+        $this->freelancer->forceFill(['specialization' => 'UI designer'])->save();
+        Passport::actingAs($this->user('root'));
+
+        $this->getJson('/admin/v1/users/'.$this->freelancer->uuid)->assertOk()
+            ->assertJsonPath('data.specialization', 'UI designer')
+            ->assertJsonPath('data.joined_at_iso', $this->freelancer->created_at->toIso8601String());
+    }
+
     // -------------------------------------------------------------- limits
 
     public function test_routes_do_not_share_their_request_counter(): void

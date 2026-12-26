@@ -551,6 +551,7 @@ class OrderService
 
             $order->update([
                 'status_before_cancel' => $order->getAttribute('status'),
+                'cancel_requested_at' => now(),
                 'status' => OrderStatusEnum::CANCEL_PENDING->value,
                 'cancellation_reason' => $data['cancellation_reason'] ?? null,
                 'cancelled_by' => $cancelledBy,
@@ -608,6 +609,7 @@ class OrderService
             $order->update([
                 'status' => $states['order'],
                 'status_before_cancel' => null,
+                'cancel_requested_at' => null,
                 'cancellation_reason' => null,
                 'cancelled_by' => null,
                 'disputed_by' => null,
@@ -745,7 +747,7 @@ class OrderService
         try {
             $orderHistory = OrderHistory::create([
                 'order_id' => $order->getAttribute('id'),
-                'initiator_id' => $order->seeker->id,
+                'initiator_id' => $order->getAttribute('provider_id'),
                 'details' => $data['details'],
                 'status' => OrderStatusEnum::RELEASE_PENDING->value,
             ]);
@@ -811,7 +813,7 @@ class OrderService
                 'user_id' => $user->id,
                 'rated_user_id' => $ratedUserId,
                 'order_id' => $order->getAttribute('id'),
-                'comment' => $data['comment'],
+                'comment' => $data['comment'] ?? null,
                 'rate' => $data['rate'],
             ]);
 
@@ -823,7 +825,7 @@ class OrderService
 
             // If this is the first rating and status is RELEASED, change to COMPLETED
             if ($totalRatings === 1 && $order->getAttribute('status') === OrderStatusEnum::RELEASED->value) {
-                $order->update(['status' => OrderStatusEnum::COMPLETED->value]);
+                $order->update(['status' => OrderStatusEnum::COMPLETED->value, 'completed_at' => now()]);
 
                 if ($order->orderable instanceof Project) {
                     $this->projectService->complete($order->orderable);
@@ -872,7 +874,7 @@ class OrderService
                 'payable_type' => Order::class,
             ]);
 
-            $order->update(['status' => OrderStatusEnum::RELEASED->value, 'provider_commissions' => $provider_commissions]);
+            $order->update(['status' => OrderStatusEnum::RELEASED->value, 'released_at' => now(), 'provider_commissions' => $provider_commissions]);
 
 
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api\Order;
 
+use App\Enums\OrderStatusEnum;
 use App\Http\Resources\Api\Attachment\AttachmentResource;
 use App\Http\Resources\Api\Category\CategoryResource;
 use App\Http\Resources\Api\Package\PackageResource;
@@ -37,12 +38,21 @@ class OrderResource extends JsonResource
             'status' => $this->status,
             'approved_at' => $this->approved_at?->format('Y-m-d H:i:s'),
             'approved_at_iso' => $this->approved_at?->toIso8601String(),
+            // work starts when the freelancer accepts the order
+            'started_at' => $this->approved_at?->format('Y-m-d H:i:s'),
+            'started_at_iso' => $this->approved_at?->toIso8601String(),
+            'completed_at' => $this->completed_at?->format('Y-m-d H:i:s'),
+            'completed_at_iso' => $this->completed_at?->toIso8601String(),
             'released_at' => $this->released_at?->format('Y-m-d H:i:s'),
             'released_at_iso' => $this->released_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->format('Y-m-d H:i:s'),
             'cancelled_at_iso' => $this->cancelled_at?->toIso8601String(),
             'cancellation_reason' => $this->cancellation_reason,
             'cancelled_by' => $this->cancelled_by,
+            // same shape as on projects (null = no request)
+            'cancellation' => $this->resource->cancellationInfo($request->user()),
+            // the last delivery: its message and files (null = nothing delivered yet)
+            'delivery' => $this->whenLoaded('histories', fn () => $this->delivery()),
             'disputed_reason' => $this->disputed_reason,
             'disputed_by' => $this->disputed_by,
             'provider' => UserMiniResource::make($this->whenLoaded('provider')),
@@ -61,6 +71,24 @@ class OrderResource extends JsonResource
             'updated_at' => $this->updated_at?->format('Y-m-d H:i:s'),
             'updated_at_iso' => $this->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function delivery(): ?array
+    {
+        $delivery = $this->histories
+            ->where('status', OrderStatusEnum::RELEASE_PENDING->value)
+            ->where('details', '!=', 'rated')
+            ->sortByDesc('id')
+            ->first();
+
+        return $delivery ? [
+            'message' => $delivery->details,
+            'attachments' => AttachmentResource::collection($delivery->attachments),
+            'delivered_at_iso' => $delivery->created_at?->toIso8601String(),
+        ] : null;
     }
 
     /**
