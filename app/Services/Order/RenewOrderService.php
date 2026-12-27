@@ -105,6 +105,7 @@ class RenewOrderService
 
             $newOrder = Order::create([
                 'price' => $price,
+                'paid_amount' => $checkout->amount,
                 'seeker_commissions' => round($commissionSetting->value * $price, 2),
                 'code' => '123456',
                 'orderable_id' => $order->orderable->getAttribute('id'),

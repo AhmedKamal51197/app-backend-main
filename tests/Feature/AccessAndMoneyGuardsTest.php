@@ -205,11 +205,32 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->postJson('/api/v1/projects/'.$project->uuid.'/cancel', ['cancellation_reason' => 'Changed my mind about it'])->assertOk();
         $this->assertSame('cancel_pending', Order::first()->status);
         $this->assertSame(1, RefundRequest::count());
+        $this->assertEquals(100, RefundRequest::first()->amount); // a cancel keeps the fees
 
         $this->postJson('/api/v1/projects/'.$project->uuid.'/cancel/withdraw')->assertOk();
         $this->assertSame('approval_pending', Order::first()->status);
         $this->assertSame('pending', $project->fresh()->status);
         $this->assertSame(0, RefundRequest::count());
+    }
+
+    public function test_a_rejected_order_refunds_everything_the_client_paid(): void
+    {
+        [$project, $proposal] = $this->project();
+        $this->capture($this->checkout($project, $proposal, 'chg_1'));
+        $order = Order::first();
+        $this->assertEquals([100, 110], [$order->price, $order->paid_amount]);
+
+        // an order from before the column finds its payment; without one, at least the price
+        $order->paid_amount = null;
+        $this->assertEquals(110, $order->paidAmount());
+        PaymentGatewayCheckout::query()->update(['is_processed' => false]);
+        $this->assertEquals(100, $order->paidAmount());
+
+        app(OrderService::class)->reject($order->fresh());
+        $this->assertEquals([110], RefundRequest::pluck('amount')->all());
+
+        app(AdminOrderService::class)->refund($this->client, $order->fresh());
+        $this->assertEquals([110], \App\Models\Refund::pluck('amount')->all());
     }
 
     public function test_an_approved_refund_cannot_be_followed_by_a_live_order(): void

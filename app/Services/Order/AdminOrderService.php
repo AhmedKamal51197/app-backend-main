@@ -202,9 +202,16 @@ class AdminOrderService
                 'payable_type' => Order::class,
             ]);
 
+            // the amount of the refund request (all the client paid when the freelancer rejected)
+            $requested = \App\Models\RefundRequest::query()
+                ->where('refundable_type', Order::class)
+                ->where('refundable_id', $order->getAttribute('id'))
+                ->latest('id')
+                ->value('amount');
+
             Refund::create([
                 'title' => 'Order refund',
-                'amount' => $order->getAttribute('price'),
+                'amount' => $requested ?? $order->getAttribute('price'),
                 'refundable_id' => $order->getAttribute('id'),
                 'refundable_type' => Order::class,
             ]);

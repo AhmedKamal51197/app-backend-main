@@ -163,6 +163,7 @@ class OrderService
             $price = (float) ($checkout->base_price ?? $proposal->price);
             $order = Order::create([
                 'price' => $price,
+                'paid_amount' => $checkout->amount,
                 'seeker_commissions' => round($commissionSetting->value * $price, 2),
                 'code' => '123456',
                 'orderable_id' => $project->getAttribute('id'),
@@ -253,6 +254,7 @@ class OrderService
             $price = (float) ($checkout->base_price ?? $servicePackage->price);
             $order = Order::create([
                 'price' => $price,
+                'paid_amount' => $checkout->amount,
                 'seeker_commissions' => round($commissionSetting->value * $price, 2),
                 'code' => '123456',
                 'orderable_id' => $servicePackage->getAttribute('id'),
@@ -473,7 +475,8 @@ class OrderService
            }
 
             RefundRequest::create([
-                'amount' => $order->getAttribute('price'),
+                // not the client's fault: everything they paid, fees included
+                'amount' => $order->paidAmount(),
                 'refundable_id' => $order->getAttribute('id'),
                 'refundable_type' => Order::class,
                 'status' => RefundRequestStatusEnum::PENDING->value,

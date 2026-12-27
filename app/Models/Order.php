@@ -216,6 +216,30 @@ class Order extends Model
     }
 
     /**
+     * Everything the client paid for this order (price + commission + gateway fee).
+     */
+    public function paidAmount(): float
+    {
+        if ($this->paid_amount !== null) {
+            return (float) $this->paid_amount;
+        }
+
+        // Older orders: the payment they were created from.
+        $paid = \App\Models\PaymentGateway\PaymentGatewayCheckout::query()
+            ->where('payable_type', $this->parent_order_id ? self::class : $this->orderable_type)
+            ->where('payable_id', $this->parent_order_id ?: $this->orderable_id)
+            ->where('user_id', $this->seeker_id)
+            ->where('is_processed', true)
+            ->where('created_at', '<=', $this->created_at)
+            ->where(fn ($query) => $query->whereNull('gateway_status')
+                ->orWhere('gateway_status', '!=', \App\Services\Payment\TapService::CHARGE_REFUND_NEEDED))
+            ->latest('id')
+            ->value('amount');
+
+        return max((float) $paid, (float) $this->price);
+    }
+
+    /**
      * Once the refund is approved the order can't come back to life (it would pay both sides).
      *
      * @throws \Exception
