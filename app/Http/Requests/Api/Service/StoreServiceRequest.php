@@ -36,7 +36,8 @@ class StoreServiceRequest extends FormRequest
             'client_guidelines' => ['nullable', 'string'],
             'category_id' => ['required', 'string', 'exists:categories,uuid'],
             'sub_category_id' => ['required', 'string', 'exists:sub_categories,uuid'],
-            'attachments' => ['required', 'array', 'min:1', 'max:5'],
+            // the cover image + an album of up to 5 files
+            'attachments' => ['required', 'array', 'min:1', 'max:6'],
             'attachments.*' => [
                 'file',
                 'mimetypes:image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,application/pdf',
@@ -112,7 +113,7 @@ class StoreServiceRequest extends FormRequest
             'attachments.required' => __('Attachments are required'),
             'attachments.array' => __('Attachments must be an array'),
             'attachments.min' => __('At least one attachment is required'),
-            'attachments.max' => __('You can upload up to 5 attachments'),
+            'attachments.max' => __('You can upload a cover image and up to 5 album files'),
             'attachments.*.file' => __('Each attachment must be a file'),
             'attachments.*.image' => __('Each attachment must be an image'),
             'attachments.*.mimes' => __('Each attachment must be an image, a video or a PDF'),

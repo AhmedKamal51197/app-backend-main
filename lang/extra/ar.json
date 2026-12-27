@@ -165,5 +165,6 @@
     "This account is not a supervisor": "هذا الحساب ليس مشرفًا",
     "Only the main administrator can do this": "هذا الإجراء متاح للمدير العام فقط",
     "You cannot change your own role": "لا يمكنك تغيير دورك",
-    "You cannot delete your own account here": "لا يمكنك حذف حسابك من هنا"
+    "You cannot delete your own account here": "لا يمكنك حذف حسابك من هنا",
+    "You can upload a cover image and up to 5 album files": "يمكنك رفع صورة غلاف وحتى 5 ملفات في الألبوم"
 }

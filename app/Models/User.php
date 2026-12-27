@@ -644,6 +644,15 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Projects an admin refused to publish
+     */
+    public function rejectedProjectsCount(): int
+    {
+        return $this->projects()->where('status', ProjectStatusEnum::PENDING->value)
+            ->where('is_approved', false)->whereNotNull('rejected_at')->count();
+    }
+
+    /**
      * Get canceled projects count (from Project entities)
      */
     public function cancelledProjectsCount(): int

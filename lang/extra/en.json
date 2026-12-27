@@ -167,5 +167,6 @@
     "This account is not a supervisor": "This account is not a supervisor",
     "Only the main administrator can do this": "Only the main administrator can do this",
     "You cannot change your own role": "You cannot change your own role",
-    "You cannot delete your own account here": "You cannot delete your own account here"
+    "You cannot delete your own account here": "You cannot delete your own account here",
+    "You can upload a cover image and up to 5 album files": "You can upload a cover image and up to 5 album files"
 }

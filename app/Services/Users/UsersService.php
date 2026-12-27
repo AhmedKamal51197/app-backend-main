@@ -118,19 +118,21 @@ class UsersService
 
     /**
      * Count projects per state. "pending" is split: waiting for admin review
-     * (is_approved = false) vs open for proposals (is_approved = true).
+     * (is_approved = false), rejected by an admin (rejected_at set) and open for
+     * proposals (is_approved = true).
      */
     private function projectBuckets(\Illuminate\Database\Eloquent\Builder $query): array
     {
         $rows = (clone $query)
             ->toBase()
-            ->selectRaw('projects.status as status, projects.is_approved as is_approved, count(*) as total')
-            ->groupBy('projects.status', 'projects.is_approved')
+            ->selectRaw('projects.status as status, projects.is_approved as is_approved, (projects.rejected_at is not null) as is_rejected, count(*) as total')
+            ->groupByRaw('projects.status, projects.is_approved, (projects.rejected_at is not null)')
             ->get();
 
         $buckets = [
             'total' => 0,
             'under_review' => 0,
+            'rejected' => 0,
             'open' => 0,
             'in_progress' => 0,
             'completed' => 0,
@@ -146,7 +148,7 @@ class UsersService
             $buckets['total'] += $count;
 
             $key = $row->status === \App\Enums\ProjectStatusEnum::PENDING->value
-                ? ((bool) $row->is_approved ? 'open' : 'under_review')
+                ? ((bool) $row->is_approved ? 'open' : ((bool) $row->is_rejected ? 'rejected' : 'under_review'))
                 : $row->status;
 
             $buckets[$key] = ($buckets[$key] ?? 0) + $count;
@@ -174,6 +176,7 @@ class UsersService
             'projects_active' => $user->activeProjectsCount(),
             'projects_pending' => $user->pendingProjectsCount(),
             'projects_under_review' => $user->underReviewProjectsCount(),
+            'projects_rejected' => $user->rejectedProjectsCount(),
             'projects_cancelled' => $user->cancelledProjectsCount(),
             // Owned projects split by the state shown in the projects list
             // (the buckets add up to `total`).

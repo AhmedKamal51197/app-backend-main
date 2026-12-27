@@ -66,7 +66,8 @@ class TapClient
                 $response = match ($method) {
                     'get' => $this->request()->get($uri),
                     'delete' => $this->request()->delete($uri),
-                    default => $this->request()->post($uri, $payload),
+                    // language of Tap's payment page = the app's language
+                    default => $this->request()->withHeaders(['lang_code' => app()->getLocale() === 'en' ? 'en' : 'ar'])->post($uri, $payload),
                 };
 
                 break;

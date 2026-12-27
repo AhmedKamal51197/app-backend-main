@@ -166,10 +166,13 @@ class ServiceService
 
             DB::commit();
 
-            if ($service->type === ServiceTypeEnum::ONE_TIME->value) {
-                $user->notify(new OneTimeServiceAddedNotification());
-            } else {
-                $user->notify(new PartTimeServiceAddedNotification());
+            // The service is saved: a mail problem must not be shown as a failed creation.
+            try {
+                $user->notify($service->type === ServiceTypeEnum::ONE_TIME->value
+                    ? new OneTimeServiceAddedNotification()
+                    : new PartTimeServiceAddedNotification());
+            } catch (\Throwable $exception) {
+                report($exception);
             }
 
             return $service->load(['attachments', 'category', 'skills', 'skills.skill', 'packages', 'subCategory']);
