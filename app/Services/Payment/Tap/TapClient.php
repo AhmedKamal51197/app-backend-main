@@ -66,8 +66,7 @@ class TapClient
                 $response = match ($method) {
                     'get' => $this->request()->get($uri),
                     'delete' => $this->request()->delete($uri),
-                    // language of Tap's payment page = the app's language
-                    default => $this->request()->withHeaders(['lang_code' => app()->getLocale() === 'en' ? 'en' : 'ar'])->post($uri, $payload),
+                    default => $this->request()->post($uri, $payload),
                 };
 
                 break;
@@ -102,6 +101,16 @@ class TapClient
         return $body;
     }
 
+    /**
+     * Language of Tap's payment page: a fixed one, or "app" to follow the app's language.
+     */
+    private function language(): string
+    {
+        $language = (string) config('tap.lang_code', 'en');
+
+        return $language === 'app' ? (app()->getLocale() === 'en' ? 'en' : 'ar') : $language;
+    }
+
     private function request(): PendingRequest
     {
         $secretKey = (string) config('tap.secret_key');
@@ -112,7 +121,7 @@ class TapClient
 
         return Http::baseUrl(rtrim((string) config('tap.base_url'), '/'))
             ->withToken($secretKey)
-            ->withHeaders(['lang_code' => (string) config('tap.lang_code', 'en')])
+            ->withHeaders(['lang_code' => $this->language()])
             ->acceptJson()
             ->asJson()
             ->timeout((int) config('tap.timeout', 20))

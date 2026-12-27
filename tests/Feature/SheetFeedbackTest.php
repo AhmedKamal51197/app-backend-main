@@ -96,10 +96,12 @@ class SheetFeedbackTest extends TestCase
     {
         Http::fake(['api.tap.company/*' => Http::response(['id' => 'chg_1'])]);
 
-        foreach (['ar', 'en'] as $language) {
-            app()->setLocale($language);
+        // exactly one language per request: English by default, the app's one when enabled
+        foreach ([['en', 'ar', 'en'], ['app', 'ar', 'ar'], ['app', 'en', 'en']] as $i => [$setting, $locale, $expected]) {
+            config(['tap.lang_code' => $setting]);
+            app()->setLocale($locale);
             app(TapClient::class)->createCharge(['amount' => 1]);
-            Http::assertSent(fn ($request) => $request->hasHeader('lang_code', $language));
+            $this->assertSame([$expected], Http::recorded()[$i][0]->header('lang_code'));
         }
     }
 
