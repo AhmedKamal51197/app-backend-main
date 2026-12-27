@@ -53,6 +53,8 @@ class OrderResource extends JsonResource
             'cancellation' => $this->resource->cancellationInfo($request->user()),
             // the last delivery: its message and files (null = nothing delivered yet)
             'delivery' => $this->whenLoaded('histories', fn () => $this->delivery()),
+            // the last change the client asked for (null = none)
+            'revision_request' => $this->whenLoaded('histories', fn () => $this->revisionRequest()),
             'disputed_reason' => $this->disputed_reason,
             'disputed_by' => $this->disputed_by,
             'provider' => UserMiniResource::make($this->whenLoaded('provider')),
@@ -88,6 +90,22 @@ class OrderResource extends JsonResource
             'message' => $delivery->details,
             'attachments' => AttachmentResource::collection($delivery->attachments),
             'delivered_at_iso' => $delivery->created_at?->toIso8601String(),
+        ] : null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function revisionRequest(): ?array
+    {
+        $revision = $this->histories
+            ->where('status', OrderStatusEnum::REVISION->value)
+            ->sortByDesc('id')
+            ->first();
+
+        return $revision ? [
+            'details' => $revision->details,
+            'requested_at_iso' => $revision->created_at?->toIso8601String(),
         ] : null;
     }
 

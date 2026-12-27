@@ -60,7 +60,13 @@ class OrderService
     public function index(User $user, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
         return Order::query()
-            ->with(['category', 'subCategory'])
+            // both parties and the service (or project) for the order cards
+            ->with([
+                'category', 'subCategory', 'seeker.avatar', 'provider.avatar',
+                'orderable' => fn ($morph) => $morph->morphWith([
+                    ServicePackage::class => ['service.attachments'],
+                ]),
+            ])
             ->orderByDesc('created_at')
             ->where('provider_id', '=', $user->getAttribute('id'))
             ->where('main_order', '=', 1)
@@ -92,7 +98,7 @@ class OrderService
                     });
                 }
             )
-            ->with(['orderable', 'orderable.service', 'orderable.service.attachments', 'provider', 'category', 'subCategory'])
+            ->with(['orderable', 'orderable.service', 'orderable.service.attachments', 'seeker', 'provider', 'category', 'subCategory'])
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -110,7 +116,7 @@ class OrderService
                     });
                 }
             )
-            ->with(['orderable', 'orderable.service', 'orderable.service.attachments', 'provider', 'category', 'subCategory'])
+            ->with(['orderable', 'orderable.service', 'orderable.service.attachments', 'seeker', 'provider', 'category', 'subCategory'])
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -395,6 +401,7 @@ class OrderService
                     ->orWhere('seeker_id', $user->getAttribute('id'));
             })
             ->with([
+                'seeker',
                 'provider',
                 'orderable',
                 'orderable.service',

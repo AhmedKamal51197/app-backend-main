@@ -261,6 +261,35 @@ class AccessAndMoneyGuardsTest extends TestCase
 
         app(OrderService::class)->requestRelease($order->fresh(), ['details' => 'First version']);
         $this->postJson($url.'/request-revision', ['details' => 'Please change the colour'])->assertOk()->assertJsonPath('data.status', 'revision');
+        Passport::actingAs($this->freelancer);
+        $this->getJson($url)->assertJsonPath('data.revision_request.details', 'Please change the colour')
+            ->assertJsonPath('data.histories.1.status', 'release_pending')->assertJsonPath('data.histories.1.user.id', $this->freelancer->uuid)
+            ->assertJsonPath('data.histories.2.status', 'revision')->assertJsonPath('data.histories.2.user.id', $this->client->uuid);
+
+        // the order cards of both sides, next to a project order (which has no service)
+        [$project] = $this->project();
+        $this->order($project, 'in_progress');
+        foreach ([$this->freelancer, $this->client] as $viewer) {
+            Passport::actingAs($viewer);
+            $list = collect($this->getJson('/api/v1/orders')->assertOk()->json('data'));
+            $this->assertCount(2, $list);
+            $card = $list->firstWhere('id', $order->uuid);
+            $this->assertSame($this->client->uuid, $card['seeker']['id']);
+            $this->assertSame($this->freelancer->uuid, $card['provider']['id']);
+            $this->assertSame('Logo design', $card['orderable']['service']['title']);
+            $this->assertSame([], $card['orderable']['service']['attachments']);
+        }
+        $this->assertSame($this->client->uuid, $this->getJson('/api/v1/orders/one-time')->assertOk()->json('data.revision.0.seeker.id'));
+
+        // a dispute is open to both sides and needs `disputed_reason`
+        DB::beginTransaction();
+        Passport::actingAs($this->freelancer);
+        $this->postJson($url.'/dispute', ['reason' => 'x'])->assertStatus(422);
+        $this->postJson($url.'/dispute', ['disputed_reason' => 'The request is outside the service'])->assertOk()
+            ->assertJsonPath('data.status', 'disputed')->assertJsonPath('data.disputed_by', 'provider');
+        DB::rollBack();
+        Passport::actingAs($this->client);
+
         app(OrderService::class)->requestRelease($order->fresh(), ['details' => 'Second version']);
         $this->getJson($url)->assertJsonPath('data.delivery.message', 'Second version')->assertJsonPath('data.delivery.attachments', []);
 
