@@ -228,6 +228,25 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('data.selected_proposal.id', $proposal->uuid);
     }
 
+    public function test_a_cancel_asked_by_the_freelancer_refunds_everything(): void
+    {
+        [$project, $proposal] = $this->project();
+        $this->capture($this->checkout($project, $proposal, 'chg_1'));
+        $order = Order::first();
+        app(OrderService::class)->approve($order);
+        $url = '/api/v1/orders/'.$order->uuid.'/cancel-request';
+
+        Passport::actingAs($this->freelancer);
+        $this->postJson($url, ['cancellation_reason' => 'I cannot finish this work'])->assertOk();
+        $this->assertEquals([110], RefundRequest::pluck('amount')->all());
+        $this->postJson($url.'/withdraw')->assertOk();
+
+        // the client changes their mind: the price, without the fees
+        Passport::actingAs($this->client);
+        $this->postJson($url, ['cancellation_reason' => 'I do not need it anymore'])->assertOk();
+        $this->assertEquals([100], RefundRequest::pluck('amount')->all());
+    }
+
     public function test_a_rejected_order_refunds_everything_the_client_paid(): void
     {
         [$project, $proposal] = $this->project();

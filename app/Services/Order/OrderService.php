@@ -569,7 +569,8 @@ class OrderService
             ]);
 
             RefundRequest::create([
-                'amount' => $order->getAttribute('price'),
+                // asked by the freelancer: not the client's fault, everything they paid
+                'amount' => $cancelledBy === 'provider' ? $order->paidAmount() : $order->getAttribute('price'),
                 'refundable_id' => $order->getAttribute('id'),
                 'refundable_type' => Order::class,
                 'status' => RefundRequestStatusEnum::PENDING->value,
