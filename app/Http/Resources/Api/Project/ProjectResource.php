@@ -50,7 +50,10 @@ class ProjectResource extends JsonResource
             'sub_category' => SubCategoryResource::make($this->whenLoaded('subCategory')),
             'user' => UserMiniResource::make($this->whenLoaded('user')),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
-            'selected_proposal' =>ProposalResource::make($this->whenLoaded('selectedProposal')),
+            // the hired freelancer: null until the client pays (a choice before paying is not a hire)
+            'selected_proposal' => $this->whenLoaded('selectedProposal', fn () => $this->isHired()
+                ? ProposalResource::make($this->selectedProposal)
+                : null),
             'proposals' => ProposalResource::collection($this->whenLoaded('proposals')),
             'proposals_count' => $this->proposals_count ?? $this->whenLoaded('proposals', fn() => $this->proposals->count()),
             'rates' => RateResource::collection($this->whenLoaded('rates')),

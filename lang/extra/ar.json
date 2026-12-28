@@ -166,5 +166,10 @@
     "Only the main administrator can do this": "هذا الإجراء متاح للمدير العام فقط",
     "You cannot change your own role": "لا يمكنك تغيير دورك",
     "You cannot delete your own account here": "لا يمكنك حذف حسابك من هنا",
-    "You can upload a cover image and up to 5 album files": "يمكنك رفع صورة غلاف وحتى 5 ملفات في الألبوم"
+    "You can upload a cover image and up to 5 album files": "يمكنك رفع صورة غلاف وحتى 5 ملفات في الألبوم",
+    "Service package added successfully": "تمت إضافة الباقة بنجاح",
+    "Service package deleted successfully": "تم حذف الباقة بنجاح",
+    "This service already has the maximum number of packages": "وصلت الخدمة للحد الأقصى من الباقات",
+    "A service needs at least one package": "يجب أن تحتوي الخدمة على باقة واحدة على الأقل",
+    "This package has orders and cannot be deleted": "لا يمكن حذف هذه الباقة لوجود طلبات عليها"
 }

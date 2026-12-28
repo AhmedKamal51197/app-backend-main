@@ -168,5 +168,10 @@
     "Only the main administrator can do this": "Only the main administrator can do this",
     "You cannot change your own role": "You cannot change your own role",
     "You cannot delete your own account here": "You cannot delete your own account here",
-    "You can upload a cover image and up to 5 album files": "You can upload a cover image and up to 5 album files"
+    "You can upload a cover image and up to 5 album files": "You can upload a cover image and up to 5 album files",
+    "Service package added successfully": "Service package added successfully",
+    "Service package deleted successfully": "Service package deleted successfully",
+    "This service already has the maximum number of packages": "This service already has the maximum number of packages",
+    "A service needs at least one package": "A service needs at least one package",
+    "This package has orders and cannot be deleted": "This package has orders and cannot be deleted"
 }

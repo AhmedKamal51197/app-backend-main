@@ -32,6 +32,9 @@ class ProposalResource extends JsonResource
             'is_selected' => $this->is_selected,
             // pending | active | completed | excluded | cancelled (see ProposalService::whereHireStatus)
             'hire_status' => $this->hireStatus(),
+            // when the offer was sent
+            'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
+            'created_at_iso' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at,
             'user' => UserMiniResource::make($this->whenLoaded('user')),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),

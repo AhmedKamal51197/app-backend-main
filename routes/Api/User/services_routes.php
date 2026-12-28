@@ -27,8 +27,10 @@ Route::prefix('services')->middleware('auth:api')->group(callback: function () {
             });
         });
         Route::prefix('packages')->group(callback: function () {
+            Route::post('/add', [ServiceController::class, 'addPackage']);
             Route::prefix('{package}')->group(function () {
                 Route::post('edit', [ServiceController::class, 'editPackage']);
+                Route::delete('delete', [ServiceController::class, 'deletePackage']);
             });
         });
         Route::prefix('skills')->group(callback: function () {

@@ -213,6 +213,21 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->assertSame(0, RefundRequest::count());
     }
 
+    public function test_a_chosen_proposal_is_a_hire_only_after_the_payment(): void
+    {
+        [$project, $proposal] = $this->project();
+        $project->update(['selected_proposal_id' => $proposal->id]);
+        Passport::actingAs($this->client);
+        $url = '/api/v1/projects/'.$project->uuid;
+
+        $before = $this->getJson($url)->assertOk()->json('data');
+        $this->assertNull($before['selected_proposal']);
+        $this->assertNotNull($before['proposals'][0]['created_at_iso']);
+
+        $this->capture($this->checkout($project, $proposal, 'chg_1'));
+        $this->getJson($url)->assertOk()->assertJsonPath('data.selected_proposal.id', $proposal->uuid);
+    }
+
     public function test_a_rejected_order_refunds_everything_the_client_paid(): void
     {
         [$project, $proposal] = $this->project();

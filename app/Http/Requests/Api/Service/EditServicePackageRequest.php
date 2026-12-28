@@ -32,6 +32,7 @@ class EditServicePackageRequest extends FormRequest
             'price' => ['nullable', 'numeric', 'min:1'],
             'days' => ['nullable', 'numeric', 'min:1'],
             'revisions' => ['nullable', 'numeric', 'min:1'],
+            'unlimited_revisions' => ['sometimes', 'boolean'],
             'feature_ids' => ['nullable', 'array', 'min:0'],
             'feature_ids.*' => ['string', 'exists:features,uuid'],
         ];

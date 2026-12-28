@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Service;
 
 use App\Http\Controllers\Api\BaseApiController;
 use App\Http\Requests\Api\Service\AddAttachmentRequest;
+use App\Http\Requests\Api\Service\AddServicePackageRequest;
 use App\Http\Requests\Api\Service\EditServicePackageRequest;
 use App\Http\Requests\Api\Service\EditServiceRequest;
 use App\Http\Requests\Api\Service\ManageSkillsRequest;
@@ -101,12 +102,13 @@ class ServiceController extends BaseApiController
      */
     public function show(Service $service): JsonResponse
     {
-        if (!$service->is_approved) {
+        // Waiting for review or rejected: only its owner opens it (the edit form needs it).
+        if (!$service->is_approved && (int) $service->user_id !== (int) auth()->id()) {
             abort(404);
         }
 
         // The provider (with id) lets the app open the freelancer profile.
-        $service->load(['attachments', 'category', 'skills', 'skills.skill', 'packages', 'subCategory', 'user', 'user.avatar', 'user.category']);
+        $service->load(['attachments', 'category', 'skills', 'skills.skill', 'packages.features.feature', 'subCategory', 'user', 'user.avatar', 'user.category']);
 
         return $this->jsonSuccess(ServiceResource::make($service));
     }
@@ -155,6 +157,36 @@ class ServiceController extends BaseApiController
         return $this->jsonSuccess(
             ServiceResource::make($service),
             __('Service package updated successfully')
+        );
+    }
+
+    /**
+     * Add a package (extra) to the service
+     */
+    public function addPackage(Service $service, AddServicePackageRequest $request): JsonResponse
+    {
+        $this->authorize('own', $service);
+
+        return $this->jsonSuccess(
+            ServiceResource::make($this->service->addServicePackage($service, $request->validated())),
+            __('Service package added successfully')
+        );
+    }
+
+    /**
+     * Delete a package (extra) of the service
+     */
+    public function deletePackage(Service $service, ServicePackage $package): JsonResponse
+    {
+        $this->authorize('own', $service);
+
+        if ((int) $package->service_id !== (int) $service->id) {
+            return $this->jsonError(__('Package does not belong to this service'), 403);
+        }
+
+        return $this->jsonSuccess(
+            ServiceResource::make($this->service->deleteServicePackage($service, $package)),
+            __('Service package deleted successfully')
         );
     }
 

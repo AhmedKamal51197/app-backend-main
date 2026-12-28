@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Feature;
 use App\Models\PackageFeature;
 use App\Models\Service;
+use App\Models\PaymentGateway\PaymentGatewayCheckout;
 use App\Models\ServicePackage;
 use App\Models\ServiceTag;
 use App\Models\Skill;
@@ -202,7 +203,10 @@ class ServiceService
                 'title' => $data['title'] ?? $service->title,
                 'description' => $data['description'] ?? $service->description,
                 'client_guidelines' => $data['client_guidelines'] ?? $service->client_guidelines,
+                // edited = sent for review again
                 'is_approved' => false,
+                'rejected_at' => null,
+                'rejection_reason' => null,
             ];
 
             if (!empty($data['category_id'])) {
@@ -247,10 +251,13 @@ class ServiceService
                 'price' => $data['price'] ?? $package->price,
                 'days' => $data['days'] ?? $package->days,
                 'revisions' => $data['revisions'] ?? $package->revisions,
+                'unlimited_revisions' => $data['unlimited_revisions'] ?? $package->unlimited_revisions,
             ]);
 
-            // Update package features
-            $this->updatePackageFeatures($package, $data['feature_ids'] ?? []);
+            // Not sent = keep them (a new price must not remove the features)
+            if (isset($data['feature_ids'])) {
+                $this->updatePackageFeatures($package, $data['feature_ids']);
+            }
 
             DB::commit();
 
@@ -446,6 +453,54 @@ class ServiceService
 
             throw $exception;
         }
+    }
+
+    /**
+     * Add one package (extra), within the limits of a new service.
+     *
+     * @throws Exception
+     */
+    public function addServicePackage(Service $service, array $data): Service
+    {
+        $max = $service->type === ServiceTypeEnum::PART_TIME->value ? 1 : 3;
+        if ($service->packages()->count() >= $max) {
+            throw new Exception(__('This service already has the maximum number of packages'));
+        }
+
+        $this->storeServicePackages($service, [$data + [
+            'unlimited_revisions' => empty($data['revisions']),
+            'feature_ids' => [],
+        ]]);
+
+        return $service->load(['attachments', 'category', 'skills', 'skills.skill', 'packages', 'subCategory']);
+    }
+
+    /**
+     * Delete one package (extra). Orders and payments point to their package, so one that was
+     * bought or is being paid for stays, and a service always keeps one.
+     *
+     * @throws Exception
+     */
+    public function deleteServicePackage(Service $service, ServicePackage $package): Service
+    {
+        if ($service->packages()->count() <= 1) {
+            throw new Exception(__('A service needs at least one package'));
+        }
+
+        $beingPaid = PaymentGatewayCheckout::query()
+            ->where('payable_type', ServicePackage::class)
+            ->where('payable_id', $package->id)
+            ->where('is_processed', false)
+            ->where('created_at', '>=', now()->subDay())
+            ->exists();
+
+        if ($beingPaid || $package->orders()->exists()) {
+            throw new Exception(__('This package has orders and cannot be deleted'));
+        }
+
+        $package->delete();
+
+        return $service->load(['attachments', 'category', 'skills', 'skills.skill', 'packages', 'subCategory']);
     }
 
     /**

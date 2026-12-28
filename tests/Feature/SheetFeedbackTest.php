@@ -60,6 +60,48 @@ class SheetFeedbackTest extends TestCase
         $this->assertSame(1, Service::query()->count());
     }
 
+    public function test_the_owner_edits_a_service_waiting_for_review(): void
+    {
+        $owner = $this->user('provider');
+        Passport::actingAs($owner);
+        $id = $this->postJson('/api/v1/services/add', $this->servicePayload(2))->assertOk()->json('data.id');
+        $url = '/api/v1/services/'.$id;
+
+        // the form opens with everything, for the owner only
+        $service = $this->getJson($url)->assertOk()->json('data');
+        $this->assertCount(2, $service['attachments']);
+        $this->assertCount(1, $service['packages'][0]['features']);
+        $first = $service['packages'][0]['id'];
+
+        // a new price keeps the features
+        $this->postJson("$url/packages/$first/edit", ['price' => 150])->assertOk();
+        $package = $this->getJson($url)->json('data.packages.0');
+        $this->assertEquals(150, $package['price']);
+        $this->assertCount(1, $package['features']);
+
+        // extras: add, delete, never the last one, never a bought one
+        $this->postJson("$url/packages/add", ['title' => 'Fast', 'price' => 20, 'days' => 1])->assertOk();
+        $extra = $this->getJson($url)->assertJsonCount(2, 'data.packages')->json('data.packages.1.id');
+        $this->deleteJson("$url/packages/$extra/delete")->assertOk();
+        $this->getJson($url)->assertJsonCount(1, 'data.packages');
+        $this->assertFalse($this->deleteJson("$url/packages/$first/delete")->isOk());
+        $this->postJson("$url/packages/add", ['title' => 'Paid', 'price' => 20, 'days' => 1])->assertOk();
+        $paid = \App\Models\ServicePackage::where('title', 'Paid')->first();
+        \App\Models\PaymentGateway\PaymentGatewayCheckout::create([
+            'amount' => 20, 'payable_id' => $paid->id, 'payable_type' => \App\Models\ServicePackage::class,
+            'user_id' => $owner->id, 'payment_gateway' => 'tap',
+        ]);
+        $this->assertFalse($this->deleteJson("$url/packages/{$paid->uuid}/delete")->isOk());
+
+        // a rejected service that is edited goes back to review
+        \App\Models\Service::where('uuid', $id)->update(['rejected_at' => now(), 'rejection_reason' => 'x']);
+        $this->postJson("$url/edit", ['title' => 'Better title'])->assertOk()->assertJsonPath('data.review_status', 'under_review');
+
+        Passport::actingAs($this->user('provider'));
+        $this->getJson($url)->assertNotFound();
+        $this->deleteJson("$url/packages/$first/delete")->assertForbidden();
+    }
+
     public function test_a_mail_failure_does_not_fail_the_new_service(): void
     {
         Passport::actingAs($this->user('provider'));

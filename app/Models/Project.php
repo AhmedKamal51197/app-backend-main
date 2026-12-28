@@ -174,6 +174,15 @@ class Project extends Model
     }
 
     /**
+     * Is a freelancer hired? Yes once the client paid, even before the freelancer starts.
+     */
+    public function isHired(): bool
+    {
+        return $this->selected_proposal_id
+            && ($this->status !== \App\Enums\ProjectStatusEnum::PENDING->value || $this->orders()->exists());
+    }
+
+    /**
      * The uuid of the project's order when the viewer is its client or freelancer.
      */
     public function orderIdFor(?User $viewer): ?string
