@@ -76,6 +76,17 @@ class NotificationCatalog
             'ar' => ['طلب جديد', 'وصلك طلب جديد «:title» من :name. راجعه واقبله للبدء.'],
             'en' => ['New order', 'You received a new order ":title" from :name. Review and accept it to start.'],
         ],
+        // a paid service starts without waiting for the freelancer
+        'service_order_placed' => [
+            'role' => 'client', 'reference' => Ref::ORDER,
+            'ar' => ['تم الدفع وبدأ طلبك', 'تم دفع :amount ر.س، وطلبك «:title» صار نشطًا عند المستقل.'],
+            'en' => ['Payment successful, your order is active', 'You paid SAR :amount and your order ":title" is now active with the freelancer.'],
+        ],
+        'service_order_received' => [
+            'role' => 'freelancer', 'reference' => Ref::ORDER,
+            'ar' => ['طلب جديد', 'اشترى :name خدمتك «:title». الطلب نشط الآن، ابدأ التنفيذ.'],
+            'en' => ['New order', ':name bought your service ":title". The order is active now, you can start working.'],
+        ],
         'order_accepted' => [
             'role' => 'client', 'reference' => Ref::ORDER,
             'ar' => ['بدأ العمل على طلبك', 'قبل المستقل طلبك «:title» وبدأ العمل عليه.'],

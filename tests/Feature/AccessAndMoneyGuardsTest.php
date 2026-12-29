@@ -310,6 +310,37 @@ class AccessAndMoneyGuardsTest extends TestCase
             ->assertJsonPath('data.messages.0.sender.id', $this->freelancer->uuid);
     }
 
+    public function test_a_paid_service_starts_without_the_freelancer_accepting(): void
+    {
+        $service = \App\Models\Service::forceCreate(['title' => 'Logo', 'description' => 'S', 'type' => 'part_time', 'user_id' => $this->freelancer->id, 'category_id' => 1, 'sub_category_id' => 1]);
+        $packageId = DB::table('service_packages')->insertGetId([
+            'uuid' => (string) Str::uuid(), 'price' => 100, 'days' => 5, 'revisions' => 2, 'service_id' => $service->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $package = \App\Models\ServicePackage::findOrFail($packageId);
+        $checkout = fn (string $type, int $id) => PaymentGatewayCheckout::create([
+            'amount' => 110, 'base_price' => 100, 'payable_id' => $id, 'payable_type' => $type,
+            'user_id' => $this->client->id, 'payment_gateway' => 'tap', 'currency' => 'SAR',
+        ])->fresh();
+
+        $order = app(OrderService::class)->store($checkout($package::class, $packageId), $package, $this->client)->fresh();
+        $this->assertSame('in_progress', $order->status);
+        $this->assertNotNull($order->approved_at);
+        $this->assertDatabaseHas('notifications', ['user_id' => $this->client->id, 'type' => 'service_order_placed']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $this->freelancer->id, 'type' => 'service_order_received']);
+
+        // the renewal of a monthly service too
+        $renewal = app(\App\Services\Order\RenewOrderService::class)->store($checkout(Order::class, $order->id), $order, $this->client)->fresh();
+        $this->assertSame('in_progress', $renewal->status);
+
+        // nothing to accept or reject: a freelancer who can't do it asks to cancel, and everything goes back
+        Passport::actingAs($this->freelancer);
+        $url = '/api/v1/orders/'.$order->uuid;
+        $this->postJson($url.'/approve')->assertStatus(400);
+        $this->postJson($url.'/reject')->assertStatus(400);
+        $this->postJson($url.'/cancel-request', ['cancellation_reason' => 'I am not available this month'])->assertOk();
+        $this->assertEquals(110, RefundRequest::where('refundable_id', $order->id)->sole()->amount);
+    }
+
     public function test_a_cancel_asked_by_the_freelancer_refunds_everything(): void
     {
         [$project, $proposal] = $this->project();

@@ -2,6 +2,7 @@
 
 namespace App\Services\Notifications;
 
+use App\Enums\OrderStatusEnum;
 use App\Models\Order;
 use App\Models\Project;
 use App\Models\User;
@@ -66,11 +67,14 @@ class OrderNotificationService
      */
     public function newOrder(Order $order, ?float $paidAmount = null): void
     {
-        UserNotifier::send($order->seeker, 'order_placed',
+        // a service starts at once, a project waits for the freelancer to accept it
+        $prefix = $order->getAttribute('status') === OrderStatusEnum::IN_PROGRESS->value ? 'service_' : '';
+
+        UserNotifier::send($order->seeker, $prefix.'order_placed',
             $this->vars($order, ['amount' => $paidAmount ?? $order->getAttribute('price')]),
             $this->data($order), $this->key('order_placed', $order));
 
-        UserNotifier::send($order->provider, 'order_received',
+        UserNotifier::send($order->provider, $prefix.'order_received',
             $this->vars($order, ['name' => $order->seeker?->name]),
             $this->data($order), $this->key('order_received', $order));
     }

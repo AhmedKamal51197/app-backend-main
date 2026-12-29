@@ -110,7 +110,9 @@ class RenewOrderService
                 'code' => '123456',
                 'orderable_id' => $order->orderable->getAttribute('id'),
                 'orderable_type' => ServicePackage::class,
-                'status' => OrderStatusEnum::APPROVAL_PENDING->value,
+                // a paid service starts at once, the freelancer doesn't have to accept it
+                'status' => OrderStatusEnum::IN_PROGRESS->value,
+                'approved_at' => now(),
                 'seeker_id' => $seeker->getAttribute('id'),
                 'allowed_revisions' => $order->orderable->getAttribute('revisions'),
                 'provider_id' => $order->orderable->service->user_id,

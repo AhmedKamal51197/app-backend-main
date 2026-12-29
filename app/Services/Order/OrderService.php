@@ -253,7 +253,9 @@ class OrderService
                 'code' => '123456',
                 'orderable_id' => $servicePackage->getAttribute('id'),
                 'orderable_type' => ServicePackage::class,
-                'status' => OrderStatusEnum::APPROVAL_PENDING->value,
+                // a paid service starts at once, the freelancer doesn't have to accept it
+                'status' => OrderStatusEnum::IN_PROGRESS->value,
+                'approved_at' => now(),
                 'seeker_id' => $seekerId,
                 'allowed_revisions' => $servicePackage->getAttribute('revisions'),
                 'provider_id' => $providerId,
