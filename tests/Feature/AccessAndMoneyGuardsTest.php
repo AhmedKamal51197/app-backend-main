@@ -228,6 +228,39 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('data.selected_proposal.id', $proposal->uuid);
     }
 
+    public function test_one_account_is_a_client_and_a_freelancer(): void
+    {
+        [$bought] = $this->project();
+        $this->order($bought, 'in_progress');
+        Passport::actingAs($this->client);
+        $switch = '/api/v1/user/switch-role';
+
+        $this->postJson($switch, ['role' => 'root'])->assertStatus(422);
+        $this->postJson($switch, ['role' => 'provider'])->assertOk()
+            ->assertJsonPath('data.joined', true)->assertJsonPath('data.user.role', 'provider');
+
+        // each side has its own orders
+        $sold = $this->order($bought, 'in_progress');
+        $sold->update(['seeker_id' => $this->freelancer->id, 'provider_id' => $this->client->id]);
+        $this->getJson('/api/v1/orders')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $sold->uuid);
+
+        $user = $this->postJson($switch, ['role' => 'seeker'])->assertOk()->assertJsonPath('data.joined', false)->json('data.user');
+        $this->assertSame('seeker', $user['role']);
+        $this->assertEqualsCanonicalizing(['seeker', 'provider'], $user['roles']);
+        $this->assertNotSame($sold->uuid, $this->getJson('/api/v1/orders')->assertJsonCount(1, 'data')->json('data.0.id'));
+        $this->getJson('/api/v1/user/profile')->assertOk()->assertJsonPath('data.role', 'seeker');
+
+        // never on your own project, with either side
+        $this->postJson($switch, ['role' => 'provider'])->assertOk();
+        $this->assertThrows(fn () => (new \ReflectionMethod(\App\Services\Proposal\ProposalService::class, 'validateProposal'))
+            ->invoke(app(\App\Services\Proposal\ProposalService::class), $this->client->fresh(), $bought->fresh(), []),
+            \Exception::class, __('You cannot submit a proposal on your own project'));
+
+        // an account with one role still sees both sides of its orders
+        Passport::actingAs($this->freelancer->fresh());
+        $this->getJson('/api/v1/orders')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_a_cancel_asked_by_the_freelancer_refunds_everything(): void
     {
         [$project, $proposal] = $this->project();

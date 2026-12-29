@@ -30,7 +30,9 @@ class UserMiniResource extends JsonResource
             'status' => $this->status,
             'email' => $this->email,
             'avatar' => AttachmentResource::make($this->whenLoaded('avatar')),
-            'role' => $this->getRoleNames()[0],
+            // role = the side in use now; roles = all of them (client and freelancer can share an account)
+            'role' => $this->resource->activeRole(),
+            'roles' => $this->resource->getRoleNames(),
             'rate' => $this->averageRate(),
             'rates_number' => $this->ratingsCount(),
             'category' => UserCategoryResource::make($this->whenLoaded('category')),

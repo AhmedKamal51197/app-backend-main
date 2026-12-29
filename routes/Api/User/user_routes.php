@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\User\AccountDeletionController;
 use App\Http\Controllers\Api\User\EmailChangeController;
 use App\Http\Controllers\Api\User\NotificationController;
 use App\Http\Controllers\Api\User\PaymentCardController;
+use App\Http\Controllers\Api\User\SwitchRoleController;
 use App\Http\Controllers\Api\User\UserController;
 use App\Http\Controllers\Api\UserCategory\UserCategoryController;
 use App\Http\Controllers\Api\UserCertificate\UserCertificateController;
@@ -19,6 +20,8 @@ Route::prefix('user')->middleware('auth:api')->group(function () {
     Route::delete('/account', [AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1,delete-account');
 
     Route::get('/profile', [UserController::class, 'profile']);
+    // Client <-> freelancer with the same account.
+    Route::post('/switch-role', SwitchRoleController::class)->middleware('throttle:20,1,switch-role');
     // Notifications: unread badge and read state.
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::post('/notifications/read', [NotificationController::class, 'markRead']);

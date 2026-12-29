@@ -52,7 +52,9 @@ class UsersResource extends JsonResource
             'rating_count' => $this->ratingsCount(),
             'country' => CountryResource::make($this->whenLoaded('country')),
             'avatar' => AttachmentResource::make($this->whenLoaded('avatar')),
-            'role' => $this->getRoleNames()[0],
+            // role = the side in use now; roles = all of them (client and freelancer can share an account)
+            'role' => $this->resource->activeRole(),
+            'roles' => $this->resource->getRoleNames(),
             'wallet' => $this->walletBalance(),
             'total_spending' => $this->totalSpending(),
             'total_profit' => $this->totalProfit(),

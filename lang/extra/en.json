@@ -173,5 +173,7 @@
     "Service package deleted successfully": "Service package deleted successfully",
     "This service already has the maximum number of packages": "This service already has the maximum number of packages",
     "A service needs at least one package": "A service needs at least one package",
-    "This package has orders and cannot be deleted": "This package has orders and cannot be deleted"
+    "This package has orders and cannot be deleted": "This package has orders and cannot be deleted",
+    "You are now using your freelancer account": "You are now using your freelancer account",
+    "You are now using your client account": "You are now using your client account"
 }

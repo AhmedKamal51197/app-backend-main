@@ -120,6 +120,26 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * The side of the app the account is using now (its only role, unless it joined the other side too).
+     */
+    public function activeRole(): string
+    {
+        $roles = $this->getRoleNames();
+
+        return $this->active_role && $roles->contains($this->active_role)
+            ? $this->active_role
+            : (string) $roles->first();
+    }
+
+    /**
+     * Client and freelancer with the same account?
+     */
+    public function hasBothRoles(): bool
+    {
+        return $this->getRoleNames()->intersect(['seeker', 'provider'])->count() === 2;
+    }
+
+    /**
      * Generate and send OTP for email verification
      *
      * @return void

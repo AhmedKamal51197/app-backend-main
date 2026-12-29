@@ -216,6 +216,18 @@ class Order extends Model
     }
 
     /**
+     * The user's orders. An account that is both client and freelancer sees the side it is using now.
+     */
+    public function scopeForUser($query, User $user)
+    {
+        $side = $user->hasBothRoles() ? $user->activeRole() : null;
+
+        return $query->where(fn ($query) => $query
+            ->when($side !== 'seeker', fn ($q) => $q->orWhere('provider_id', $user->id))
+            ->when($side !== 'provider', fn ($q) => $q->orWhere('seeker_id', $user->id)));
+    }
+
+    /**
      * Everything the client paid for this order (price + commission + gateway fee).
      */
     public function paidAmount(): float

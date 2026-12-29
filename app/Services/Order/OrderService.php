@@ -68,9 +68,9 @@ class OrderService
                 ]),
             ])
             ->orderByDesc('created_at')
-            ->where('provider_id', '=', $user->getAttribute('id'))
-            ->where('main_order', '=', 1)
-            ->orWhere('seeker_id', '=', $user->getAttribute('id'))
+            ->forUser($user)
+            // a freelancer sees a renewed order once
+            ->where(fn ($query) => $query->where('main_order', 1)->orWhere('seeker_id', $user->getAttribute('id')))
             ->paginate($perPage);
     }
 
@@ -85,10 +85,7 @@ class OrderService
     public function seekerOrders(User $user, int $perPage = Setting::PAGE_RESULT_LIMIT): array
     {
         $partTime = Order::query()
-            ->where(function ($query) use ($user) {
-                $query->where('provider_id', $user->id)
-                    ->orWhere('seeker_id', $user->id);
-            })
+            ->forUser($user)
             ->whereHasMorph(
                 'orderable',
                 [ServicePackage::class],
@@ -103,10 +100,7 @@ class OrderService
             ->paginate($perPage);
 
         $oneTime = Order::query()
-            ->where(function ($query) use ($user) {
-                $query->where('provider_id', $user->getAttribute('id'))
-                    ->orWhere('seeker_id', $user->getAttribute('id'));
-            })
+            ->forUser($user)
             ->whereHasMorph(
                 'orderable',
                 [ServicePackage::class],
@@ -398,10 +392,8 @@ class OrderService
             ->whereIn('status', $statuses)
             ->whereHasMorph('orderable', [ServicePackage::class], function ($query) use ($type) {
                 $query->whereHas('service', fn ($service) => $service->where('type', $type));
-            })->where(function ($query) use ($user) {
-                $query->where('provider_id', $user->getAttribute('id'))
-                    ->orWhere('seeker_id', $user->getAttribute('id'));
             })
+            ->forUser($user)
             ->with([
                 'seeker',
                 'provider',

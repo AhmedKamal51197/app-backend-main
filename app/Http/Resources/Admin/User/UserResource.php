@@ -52,7 +52,9 @@ class UserResource extends JsonResource
             'services' => [],
             'bank_details' => BankAccountResource::make($this->whenLoaded('bankAccount')),
             'paypal_details' => PayPalResource::make($this->whenLoaded('paypal')),
-            'role' => $this->getRoleNames()[0],
+            // role = the side in use now; roles = all of them (client and freelancer can share an account)
+            'role' => $this->resource->activeRole(),
+            'roles' => $this->resource->getRoleNames(),
             'last_login_at' => $this->last_login_at?->format('Y-m-d H:i:s'),
             'last_login_at_iso' => $this->last_login_at?->toIso8601String(),
             'category' => CategoryResource::make($this->whenLoaded('category')),

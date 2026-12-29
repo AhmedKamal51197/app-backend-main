@@ -171,5 +171,7 @@
     "Service package deleted successfully": "تم حذف الباقة بنجاح",
     "This service already has the maximum number of packages": "وصلت الخدمة للحد الأقصى من الباقات",
     "A service needs at least one package": "يجب أن تحتوي الخدمة على باقة واحدة على الأقل",
-    "This package has orders and cannot be deleted": "لا يمكن حذف هذه الباقة لوجود طلبات عليها"
+    "This package has orders and cannot be deleted": "لا يمكن حذف هذه الباقة لوجود طلبات عليها",
+    "You are now using your freelancer account": "أنت الآن في حساب المستقل",
+    "You are now using your client account": "أنت الآن في حساب العميل"
 }

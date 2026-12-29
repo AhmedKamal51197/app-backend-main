@@ -28,6 +28,8 @@ class NotificationResource extends JsonResource
             'reference' => $this->reference,
             'reference_id' => $this->reference_id,
             'type' => $this->type,
+            // client | freelancer | both: the side of the app this is about
+            'role' => \App\Services\Notification\NotificationCatalog::EVENTS[$this->type]['role'] ?? 'both',
             'data' => (object) ($this->data ?? []),
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
             'created_at_iso' => $this->created_at?->toIso8601String(),

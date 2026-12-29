@@ -40,7 +40,8 @@ class AdminWalletService
     public function getAnalytics(): array
     {
         $seekersBalance = Wallet::whereHas('user', function ($query) {
-            $query->role('seeker');
+            // clients who are freelancers too are counted once, with the freelancers
+            $query->role('seeker')->whereDoesntHave('roles', fn ($q) => $q->where('name', 'provider'));
         })->sum('balance');
 
         $providersBalance = Wallet::whereHas('user', function ($query) {

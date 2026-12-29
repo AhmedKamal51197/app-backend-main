@@ -44,7 +44,7 @@ class ProviderResource extends JsonResource
             'completed_projects' => $this->completedProjects(),
             'portfolios' => PortfolioResource::collection($this->whenLoaded('portfolios')),
             'services' => ServiceResource::collection($this->whenLoaded('services')),
-            'role' => $this->getRoleNames()[0],
+            'role' => $this->resource->activeRole(),
             'kyc_verified' => $this->resource->isKycVerified(),
             'is_favorite' => $this->resource->isFavoriteOf(auth('api')->user()),
             'category' => CategoryResource::make($this->whenLoaded('category')),
