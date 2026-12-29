@@ -261,6 +261,55 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->getJson('/api/v1/orders')->assertOk()->assertJsonCount(2, 'data');
     }
 
+    public function test_the_dashboard_knows_both_sides_of_an_account(): void
+    {
+        [$project, $proposal] = $this->project();
+        $this->client->assignRole('provider');
+        $package = fn (string $status, User $seeker, User $provider) => $this->order($project, $status)
+            ->update(['orderable_type' => \App\Models\ServicePackage::class, 'seeker_id' => $seeker->id, 'provider_id' => $provider->id]);
+        $package('released', $this->client, $this->freelancer);
+        $package('revision', $this->client, $this->freelancer);
+        $package('rejected', $this->freelancer, $this->client);
+        Passport::actingAs($this->user('root'));
+
+        $details = $this->getJson('/admin/v1/users/'.$this->client->uuid)->assertOk()->json('data.analytics');
+        $this->assertSame(['total' => 2, 'active' => 1, 'completed' => 1, 'cancelled' => 0], $details['ordered_services']);
+        $this->assertSame(['total' => 1, 'active' => 0, 'completed' => 0, 'cancelled' => 1], $details['sold_services']);
+
+        $this->getJson('/admin/v1/users?role=both')->assertOk()->assertJsonCount(1, 'data.users')
+            ->assertJsonPath('data.users.0.id', $this->client->uuid)->assertJsonPath('data.analytics.both', 1);
+
+        // chats: roles of the participants, the owner and the author, also after the author's account is deleted
+        $service = \App\Models\Service::forceCreate(['title' => 'S', 'description' => 'S', 'type' => 'one_time', 'user_id' => $this->freelancer->id, 'category_id' => 1, 'sub_category_id' => 1]);
+        $ids = [];
+        foreach (['project' => $project, 'service' => $service] as $type => $subject) {
+            $chat = \App\Models\Chat::forceCreate(['type' => $type, 'chattable_id' => $subject->id, 'chattable_type' => $subject::class, 'created_by' => $this->client->id, 'is_active' => true, 'last_message_at' => now()]);
+            $chat->participants()->attach([$this->client->id => ['joined_at' => now()], $this->freelancer->id => ['joined_at' => now()]]);
+            \App\Models\Message::forceCreate(['chat_id' => $chat->id, 'sender_id' => $this->freelancer->id, 'content' => 'Hi', 'type' => 'text']);
+            $ids[$type] = $chat->uuid;
+        }
+        $project->update(['selected_proposal_id' => $proposal->id]);
+
+        foreach (['project' => $this->client, 'service' => $this->freelancer] as $type => $owner) {
+            $chat = $this->getJson('/admin/v1/chats/'.$ids[$type])->assertOk()
+                ->assertJsonPath('data.chattable.user.id', $owner->uuid)
+                ->assertJsonPath('data.messages.0.sender.id', $this->freelancer->uuid)->json('data');
+            $roles = collect($chat['participants'])->firstWhere('id', $this->client->uuid)['roles'];
+            $this->assertEqualsCanonicalizing(['seeker', 'provider'], $roles);
+        }
+        foreach ($this->getJson('/admin/v1/chats')->assertOk()->assertJsonCount(2, 'data')->json('data') as $chat) {
+            $this->assertNotNull($chat['chattable']['user']['id']);
+            $this->assertNotEmpty($chat['participants'][0]['roles']);
+        }
+        $this->getJson('/admin/v1/projects/'.$project->uuid)->assertOk()
+            ->assertJsonPath('data.chat_with_selected_proposal.messages.0.sender.id', $this->freelancer->uuid);
+
+        $this->freelancer->delete();
+        $this->getJson('/admin/v1/chats/'.$ids['service'])->assertOk()
+            ->assertJsonPath('data.chattable.user.id', $this->freelancer->uuid)
+            ->assertJsonPath('data.messages.0.sender.id', $this->freelancer->uuid);
+    }
+
     public function test_a_cancel_asked_by_the_freelancer_refunds_everything(): void
     {
         [$project, $proposal] = $this->project();

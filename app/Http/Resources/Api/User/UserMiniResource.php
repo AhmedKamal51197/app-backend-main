@@ -31,7 +31,9 @@ class UserMiniResource extends JsonResource
             'avatar' => $this->resource->loadMissing('avatar')->avatar
                 ? AttachmentResource::make($this->resource->avatar)
                 : null,
+            // role = the side in use now; roles = all of them
             'role' => $this->resource->activeRole(),
+            'roles' => $this->resource->getRoleNames(),
             // "Verified" badge (identity approved), for freelancers and clients alike.
             'kyc_verified' => $this->resource->isKycVerified(),
             // Job title written by the user (falls back to the main category); show it under the name instead of the role.

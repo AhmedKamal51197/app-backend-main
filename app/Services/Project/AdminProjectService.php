@@ -315,10 +315,11 @@ class AdminProjectService
             'proposals.attachments',
             'selectedProposal.user.userSkills.skill',
             'selectedProposal.attachments',
-            'rates.user',
+            // the author stays known after an admin deleted the account
+            'rates.user' => fn ($query) => $query->withTrashed(),
             'rates.ratedUser',
             'chats.participants',
-            'chats.messages.sender',
+            'chats.messages.sender' => fn ($query) => $query->withTrashed(),
             'chats.messages.attachments',
             'chats.latestMessage'
         ]);
@@ -335,9 +336,8 @@ class AdminProjectService
                     && in_array($proposalUserId, $participantIds);
             });
 
-            $project->setAttribute('chat_with_selected_proposal', $chatWithSelectedProposal);
-        } else {
-            $project->setAttribute('chat_with_selected_proposal', null);
+            // the resource reads it as a relation
+            $project->setRelation('chatWithSelectedProposal', $chatWithSelectedProposal);
         }
 
         return $project;

@@ -122,7 +122,8 @@ class AdminOrderService
             'provider.paypal',
             'rates.user',
             'rates.ratedUser',
-            'chat.messages.sender',
+            // the author stays known after an admin deleted the account
+            'chat.messages.sender' => fn ($query) => $query->withTrashed(),
             'chat.messages.attachments',
         ]);
 

@@ -51,15 +51,19 @@ class AdminChatController extends BaseAdminController
      */
     public function show(Chat $chat): JsonResponse
     {
-        $chat->load(['participants', 'messages.sender', 'messages.attachments', 'order']);
+        $chat->load([
+            'participants', 'messages.attachments', 'order',
+            // the author stays known after an admin deleted the account
+            'messages.sender' => fn ($query) => $query->withTrashed(),
+        ]);
+        // the owner of the project or service (the client of a project, the freelancer of a service)
+        $chat->chattable?->load(['user' => fn ($query) => $query->withTrashed()]);
 
-        if ($chat->type->value === ChatTypeEnum::PROJECT->value) {
+        if ($chat->type->value === ChatTypeEnum::PROJECT->value && $chat->chattable) {
             $projectOwnerId = $chat->chattable->user_id;
             $freelancerId = $chat->participants->first(function ($participant) use ($projectOwnerId) {
                 return $participant->id !== $projectOwnerId;
             })?->id;
-
-            $chat->load(['chattable.user']);
 
             if ($freelancerId) {
                 $chat->chattable->load([

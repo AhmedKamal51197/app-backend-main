@@ -29,8 +29,8 @@ class AdminChatService
                 'order',
                 'chattable' => function ($morphTo) {
                     $morphTo->morphWith([
-                        Project::class => ['category', 'subCategory', 'user'],
-                        Service::class => ['category', 'subCategory', 'user'],
+                        Project::class => ['category', 'subCategory', 'user' => fn ($query) => $query->withTrashed()],
+                        Service::class => ['category', 'subCategory', 'user' => fn ($query) => $query->withTrashed()],
                     ]);
                 }
             ]);

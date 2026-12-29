@@ -5,6 +5,8 @@ namespace App\Services\Users;
 
 use App\Http\Resources\Admin\User\UserMiniResource;
 use App\Models\Role;
+use App\Models\Order;
+use App\Enums\OrderStatusEnum;
 use App\Models\ServicePackage;
 use App\Models\Setting;
 use App\Models\User;
@@ -38,7 +40,11 @@ class UsersService
             });
         }
 
-        if ($role) {
+        if ($role === 'both') {
+            // client and freelancer with the same account
+            $query->whereHas('roles', fn ($q) => $q->where('name', 'seeker'))
+                ->whereHas('roles', fn ($q) => $q->where('name', 'provider'));
+        } elseif ($role) {
             $roleId = Role::where('name', $role)->value('id');
             if ($roleId) {
                 $query->whereHas('roles', function ($q) use ($roleId) {
@@ -109,6 +115,9 @@ class UsersService
             'all_users' => User::count(),
             'providers' => User::whereHas('roles', fn($q) => $q->where('name', 'provider'))->count(),
             'seekers' => User::whereHas('roles', fn($q) => $q->where('name', 'seeker'))->count(),
+            // counted in providers and in seekers too
+            'both' => User::whereHas('roles', fn($q) => $q->where('name', 'provider'))
+                ->whereHas('roles', fn($q) => $q->where('name', 'seeker'))->count(),
             'admins' => User::whereHas('roles', fn($q) => $q->whereIn('name', $adminRoles))->count(),
             'active_seekers' => User::whereHas('roles', fn($q) => $q->where('name', 'seeker'))->where('active', true)->count(),
             'active_providers' => User::whereHas('roles', fn($q) => $q->where('name', 'provider'))->where('active', true)->count(),
@@ -158,6 +167,34 @@ class UsersService
     }
 
     /**
+     * Count service orders per state, for one side of the account
+     * (seeker_id = services bought, provider_id = services sold).
+     */
+    private function serviceOrderBuckets(User $user, string $side): array
+    {
+        $rows = Order::query()
+            ->where($side, $user->id)
+            ->where('orderable_type', ServicePackage::class)
+            ->toBase()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $sum = fn (OrderStatusEnum ...$statuses) => (int) $rows->only(array_column($statuses, 'value'))->sum();
+
+        $completed = $sum(OrderStatusEnum::COMPLETED, OrderStatusEnum::RELEASED);
+        $cancelled = $sum(OrderStatusEnum::CANCELLED, OrderStatusEnum::REJECTED, OrderStatusEnum::REFUNDED);
+
+        return [
+            'total' => (int) $rows->sum(),
+            // everything still open: waiting, in progress, revision, cancel request, dispute
+            'active' => (int) $rows->sum() - $completed - $cancelled,
+            'completed' => $completed,
+            'cancelled' => $cancelled,
+        ];
+    }
+
+    /**
      * Get detailed analytics for a specific user
      *
      * @param User $user
@@ -183,6 +220,9 @@ class UsersService
             'projects' => $this->projectBuckets($user->projects()->getQuery()),
             // Projects the user works on as freelancer.
             'worked_projects' => $this->projectBuckets($user->workedProjects()->getQuery()),
+            // Service orders of each side of the account.
+            'ordered_services' => $this->serviceOrderBuckets($user, 'seeker_id'),
+            'sold_services' => $this->serviceOrderBuckets($user, 'provider_id'),
             'platform_net_profit' => $user->platformNetProfit(),
         ];
     }
