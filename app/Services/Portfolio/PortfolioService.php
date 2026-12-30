@@ -223,6 +223,10 @@ class PortfolioService
      */
     public function addAttachment(User $user, Portfolio $portfolio, array $data): Portfolio
     {
+        if ($portfolio->attachments()->count() >= Portfolio::MAX_ATTACHMENTS) {
+            throw new Exception(__('You can upload a cover image and up to 5 album files'));
+        }
+
         DB::beginTransaction();
         try {
             StoreAttachmentAction::store($portfolio, $data['attachment'], 'attachments', false);

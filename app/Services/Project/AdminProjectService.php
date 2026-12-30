@@ -328,11 +328,11 @@ class AdminProjectService
             $projectOwnerId = $project->user_id;
             $proposalUserId = $project->selectedProposal->user_id;
 
-            $chatWithSelectedProposal = $project->chats->first(function ($chat) use ($projectOwnerId, $proposalUserId) {
+            $chatWithSelectedProposal = $project->chats->sortByDesc('last_message_at')->first(function ($chat) use ($projectOwnerId, $proposalUserId) {
                 $participantIds = $chat->participants->pluck('id')->toArray();
 
-                return count($participantIds) === 2
-                    && in_array($projectOwnerId, $participantIds)
+                // someone else can be added to the chat: it is still their conversation
+                return in_array($projectOwnerId, $participantIds)
                     && in_array($proposalUserId, $participantIds);
             });
 

@@ -21,6 +21,9 @@ class Portfolio extends Model
     use HidesContent;
     use SoftDeletes;
 
+    /** The cover image + an album of up to 5 files. */
+    public const MAX_ATTACHMENTS = 6;
+
     protected $guarded = ['id'];
 
     /**

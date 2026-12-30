@@ -5,6 +5,7 @@ namespace App\Services\Service;
 use App\Actions\Categories\CategoriesAveragePricesAction;
 use App\Enums\OrderDirectionEnum;
 use App\Models\Commission;
+use App\Models\CommissionSetting;
 use App\Models\Order;
 use App\Models\Service;
 use App\Models\ServicePackage;
@@ -28,13 +29,7 @@ class AdminServiceService
     public function index(array $data): array
     {
         $query = Service::with(['user', 'category', 'subCategory'])
-            ->withSum([
-                'packages as total_revenue' => function ($q) {
-                    $q->join('orders', 'orders.orderable_id', '=', 'service_packages.id')
-                      ->where('orders.orderable_type', ServicePackage::class)
-                      ->whereIn('orders.status', ['completed', 'released']);
-                }
-            ], 'orders.price')
+            ->withSales()
             ->addSelect([
                 'first_package_price' => ServicePackage::selectRaw('price')
                     ->whereColumn('service_id', 'services.id')
@@ -57,11 +52,6 @@ class AdminServiceService
         $query->orderBy('created_at', $orderDirection);
 
         $services = $query->paginate(perPage: $data['limit'], page: $data['page']);
-
-        // Ensure total_revenue is 0 when null
-        $services->getCollection()->each(function ($service) {
-            $service->total_revenue = $service->total_revenue ?? 0;
-        });
 
         $this->loadSeekersForServices($services->getCollection());
 
@@ -257,11 +247,7 @@ class AdminServiceService
      */
     public function getServiceAnalytics(Service $service): array
     {
-        $servicePackageIds = $service->packages->pluck('id');
-
-        $orders = Order::whereHasMorph('orderable', [ServicePackage::class], function ($query) use ($servicePackageIds) {
-            $query->whereIn('id', $servicePackageIds);
-        })->get();
+        $orders = $service->sales()->get();
 
         $uniqueBuyers = $orders->pluck('seeker_id')->unique()->count();
 
@@ -269,13 +255,15 @@ class AdminServiceService
 
         $totalRevenue = $orders->sum('price');
 
-        $orderIds = $orders->pluck('id');
-
-        $platformProfit = Commission::whereIn('payable_id', $orderIds)
+        $platformProfit = Commission::whereIn('payable_id', $orders->pluck('id'))
             ->where('payable_type', Order::class)
             ->sum('amount') ?? 0;
 
-        $userProfit = $totalRevenue - $platformProfit;
+        // What the freelancer earns: the price without their commission (the client pays theirs on top).
+        // Before the release the commission is not taken yet, so today's rate is used.
+        $rate = (float) CommissionSetting::where('key', 'provider')->value('value');
+        $userProfit = $orders->sum(fn (Order $order) => $order->price
+            - ((float) $order->provider_commissions ?: $order->price * $rate));
 
         return [
             'buyers_count' => $uniqueBuyers,

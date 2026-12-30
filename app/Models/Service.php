@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Traits\HasUuid;
 use App\Traits\HidesContent;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -55,6 +56,34 @@ class Service extends Model
     public function scopeOwnerNotBanned($query)
     {
         return $query->whereDoesntHave('user', fn ($user) => $user->banned());
+    }
+
+    /** Orders whose money went back to the client are not sales. */
+    public const NOT_SOLD_STATUSES = ['cancelled', 'refunded', 'rejected'];
+
+    /** The sales of this service, packages deleted later included. */
+    public function sales(): Builder
+    {
+        return Order::query()
+            ->where('orderable_type', ServicePackage::class)
+            ->whereIn('orderable_id', ServicePackage::withTrashed()->where('service_id', $this->id)->select('id'))
+            ->whereNotIn('status', self::NOT_SOLD_STATUSES);
+    }
+
+    /** Adds purchase_count and total_revenue to a list, counted the same way as sales(). */
+    public function scopeWithSales(Builder $query): Builder
+    {
+        $sales = fn (string $value) => Order::query()
+            ->join('service_packages', 'service_packages.id', '=', 'orders.orderable_id')
+            ->where('orders.orderable_type', ServicePackage::class)
+            ->whereNotIn('orders.status', self::NOT_SOLD_STATUSES)
+            ->whereColumn('service_packages.service_id', 'services.id')
+            ->selectRaw($value);
+
+        return $query->addSelect([
+            'purchase_count' => $sales('COUNT(*)'),
+            'total_revenue' => $sales('COALESCE(SUM(orders.price), 0)'),
+        ]);
     }
 
     /** Bought, and the work is not finished yet: it can't be changed. */
@@ -269,7 +298,7 @@ class Service extends Model
             'orderable_id',
             'id',
             'id'
-        )->where('orders.orderable_type', ServicePackage::class);
+        )->withTrashedParents()->where('orders.orderable_type', ServicePackage::class);
     }
 
     /**

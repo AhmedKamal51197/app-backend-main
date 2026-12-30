@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Portfolio;
 
+use App\Models\Portfolio;
 use App\Rules\UsableSkill;
 use App\Traits\RequestFailedValidationJsonResponse;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,7 +37,8 @@ class StorePortfolioRequest extends FormRequest
             'skill_ids' => ['required', 'array', 'min:1'],
             'skill_ids.*' => ['string', new UsableSkill()],
             'hidden' => ['nullable','boolean'],
-            'attachments' => ['required', 'array'],
+            // the cover image + an album of up to 5 files, as in services
+            'attachments' => ['required', 'array', 'max:' . Portfolio::MAX_ATTACHMENTS],
             'attachments.*' => [
                 'file',
                 'mimetypes:image/*,video/*,application/pdf',
@@ -68,6 +70,7 @@ class StorePortfolioRequest extends FormRequest
             'skill_ids.*.exists' => __('One or more selected skills are invalid'),
             'hidden.boolean' => __('Hidden must be true or false'),
             'attachments.required' => __('Attachments are required'),
+            'attachments.max' => __('You can upload a cover image and up to 5 album files'),
             'attachments.array' => __('Attachments must be an array'),
             'attachments.*.file' => __('Each attachment must be a valid file'),
             'attachments.*.mimetypes' => __('Each attachment must be an image or video'),

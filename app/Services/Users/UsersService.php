@@ -294,19 +294,7 @@ class UsersService
         $user->load([
             'services' => function ($query) {
                 $query->with(['category', 'subCategory'])
-                ->withCount([
-                    'packages as purchase_count' => function ($q) {
-                        $q->join('orders', 'orders.orderable_id', '=', 'service_packages.id')
-                          ->where('orders.orderable_type', ServicePackage::class)
-                          ->whereIn('orders.status', ['completed', 'released']);
-                    }
-                ])->withSum([
-                    'packages as total_revenue' => function ($q) {
-                        $q->join('orders', 'orders.orderable_id', '=', 'service_packages.id')
-                          ->where('orders.orderable_type', ServicePackage::class)
-                          ->whereIn('orders.status', ['completed', 'released']);
-                    }
-                ], 'orders.price')
+                ->withSales()
                 ->addSelect([
                     'first_package_price' => ServicePackage::selectRaw('price')
                         ->whereColumn('service_id', 'services.id')
@@ -315,11 +303,6 @@ class UsersService
                 ]);
             }
         ]);
-
-        // Ensure total_revenue is 0 when purchase_count is 0
-        $user->services->each(function ($service) {
-            $service->total_revenue = $service->total_revenue ?? 0;
-        });
     }
 
     /**

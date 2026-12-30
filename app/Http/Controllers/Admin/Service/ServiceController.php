@@ -77,7 +77,15 @@ class ServiceController extends BaseAdminController
             'rates',
             'skills.skill',
             'orders.seeker',
+            // the conversations about this service, the newest first
+            'chats' => fn ($query) => $query->orderByDesc('last_message_at')->orderByDesc('id'),
+            'chats.participants',
+            'chats.messages.attachments',
+            // the author stays known after an admin deleted the account
+            'chats.messages.sender' => fn ($query) => $query->withTrashed(),
         ]);
+        // the page is already about this service: not repeated inside every chat
+        $service->chats->each(fn ($chat) => $chat->setRelation('chattable', null));
 
         $analytics = $this->adminServiceService->getServiceAnalytics($service);
 
