@@ -30,7 +30,7 @@ class RefundRequestResource extends JsonResource
             'amount' => (float) $this->amount,
             'status' => $status,
             'status_label' => __('refund_status_' . $status),
-            'reason' => $this->status === RefundRequestStatusEnum::REJECTED->value ? $this->reason : null,
+            'reason' => $this->status === RefundRequestStatusEnum::REJECTED->value ? ($this->rejection_reason ?? $this->reason) : null,
             'title' => $orderable instanceof Project ? $orderable->title : ($orderable?->service?->title ?? $orderable?->title),
             'type' => $orderable instanceof Project ? 'project' : 'service',
             'order_id' => $order?->uuid,

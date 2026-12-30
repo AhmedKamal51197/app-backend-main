@@ -54,6 +54,9 @@ class RequestCancelOrderController extends BaseApiController
             return $this->jsonError(__('You cant request cancel this order'));
         }
 
-        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory'])), __('Your cancellation request was sent and is under review by the admin team'));
+        return $this->jsonSuccess(OrderResource::make($order->load(['category', 'subCategory'])),
+            $order->getAttribute('status') === OrderStatusEnum::CANCELLED->value
+                ? __('The order was cancelled')
+                : __('Your cancellation request was sent and is under review by the admin team'));
     }
 }

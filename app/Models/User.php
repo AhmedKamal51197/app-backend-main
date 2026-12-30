@@ -286,12 +286,31 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->morphMany(PaymentGatewayCheckout::class, 'payable');
     }
 
-    /**
-     * Get the Gateway Checkouts for the user
-     */
-    public function pendingBalance(): float
+    /** Active orders on the side the account is using now. */
+    public function activeOrdersCount(): int
     {
-        return $this->paymentGatewayCheckouts()->where('is_processed', false)->sum('amount');
+        $orders = $this->activeRole() === 'provider' ? $this->providerOrders() : $this->seekerOrders();
+
+        return $orders->whereIn('status', self::HELD_ORDER_STATUSES)->count();
+    }
+
+    /** Paid orders whose money is still held (not released, not returned). */
+    public const HELD_ORDER_STATUSES = ['approval_pending', 'in_progress', 'release_pending', 'revision', 'cancel_pending', 'disputed'];
+
+    /**
+     * Money held in active orders: what the client paid, or what the freelancer will earn after the commission.
+     */
+    public function pendingBalance(?string $role = null): float
+    {
+        // both sides at once would mix what they paid with what they will earn
+        if (($role ?? $this->activeRole()) === 'provider') {
+            $commission = (float) CommissionSetting::where('key', 'provider')->value('value');
+
+            return round($this->providerOrders()->whereIn('status', self::HELD_ORDER_STATUSES)->sum('price') * (1 - $commission), 2);
+        }
+
+        return round((float) $this->seekerOrders()->whereIn('status', self::HELD_ORDER_STATUSES)
+            ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(paid_amount, price + COALESCE(seeker_commissions, 0))')), 2);
     }
 
     /**

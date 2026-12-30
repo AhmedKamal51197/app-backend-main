@@ -173,5 +173,11 @@
     "A service needs at least one package": "يجب أن تحتوي الخدمة على باقة واحدة على الأقل",
     "This package has orders and cannot be deleted": "لا يمكن حذف هذه الباقة لوجود طلبات عليها",
     "You are now using your freelancer account": "أنت الآن في حساب المستقل",
-    "You are now using your client account": "أنت الآن في حساب العميل"
+    "You are now using your client account": "أنت الآن في حساب العميل",
+    "The order was cancelled": "تم إلغاء الطلب",
+    "The bank declined the card": "رفض البنك البطاقة",
+    "The payment was cancelled before it was completed": "أُلغيت عملية الدفع قبل إتمامها",
+    "The payment failed": "فشلت عملية الدفع",
+    "The paid amount does not match the requested amount": "المبلغ المدفوع لا يطابق المبلغ المطلوب",
+    "The payment was not completed in time": "لم تكتمل عملية الدفع في الوقت المحدد"
 }

@@ -175,5 +175,11 @@
     "A service needs at least one package": "A service needs at least one package",
     "This package has orders and cannot be deleted": "This package has orders and cannot be deleted",
     "You are now using your freelancer account": "You are now using your freelancer account",
-    "You are now using your client account": "You are now using your client account"
+    "You are now using your client account": "You are now using your client account",
+    "The order was cancelled": "The order was cancelled",
+    "The bank declined the card": "The bank declined the card",
+    "The payment was cancelled before it was completed": "The payment was cancelled before it was completed",
+    "The payment failed": "The payment failed",
+    "The paid amount does not match the requested amount": "The paid amount does not match the requested amount",
+    "The payment was not completed in time": "The payment was not completed in time"
 }

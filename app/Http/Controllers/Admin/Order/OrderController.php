@@ -135,11 +135,11 @@ class OrderController extends BaseAdminController
      */
     public function disputed(Request $request): JsonResponse
     {
-        return $this->ordersByStatuses($request, [
-            OrderStatusEnum::DISPUTED->value,
-            OrderStatusEnum::CANCEL_PENDING->value,
-            OrderStatusEnum::CANCELLED->value,
-        ], true);
+        return $this->jsonSuccess(OrderResource::collection($this->service->disputes(
+            (string) $request->input('state', ''),
+            trim((string) $request->input('search', '')),
+            (int) $request->input('limit', Setting::PAGE_RESULT_LIMIT)
+        )));
     }
 
     /**

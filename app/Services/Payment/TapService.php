@@ -42,6 +42,14 @@ class TapService
     /** Captured, but the project was already paid or closed: the money goes back to the client. */
     public const CHARGE_REFUND_NEEDED = 'REFUND_NEEDED';
 
+    /** Tap statuses after which a charge will never be paid. */
+    public const FAILED_CHARGE_STATUSES = [
+        'ABANDONED', 'CANCELLED', 'DECLINED', 'FAILED', 'RESTRICTED', 'TIMEDOUT', 'VOID', 'AMOUNT_MISMATCH',
+    ];
+
+    /** The client closed the page or let it expire: nothing was refused, no alert. */
+    private const GIVEN_UP_STATUSES = ['ABANDONED', 'CANCELLED', 'TIMEDOUT'];
+
     private const REFUND_FAILURES = ['CANCELLED', 'DECLINED', 'FAILED', 'REJECTED'];
 
     /**
@@ -203,6 +211,13 @@ class TapService
             }
 
             $checkout->setAttribute('gateway_status', $status);
+
+            if ($checkout->payable instanceof User && self::isFailedStatus($status) && !in_array($status, self::GIVEN_UP_STATUSES, true)) {
+                UserNotifier::send($checkout->payable, 'wallet_topup_failed', [
+                    'amount' => $checkout->getAttribute('amount'),
+                    'reason' => self::failureReason($status, $checkout->payable->notificationLocale()),
+                ], [], 'wallet_topup_failed:'.$checkout->getAttribute('uuid'));
+            }
 
             if ($status === self::CHARGE_CAPTURED) {
                 if (! $this->chargeMatchesCheckout($charge, $checkout)) {
@@ -418,6 +433,23 @@ class TapService
         } else {
             throw new TapException("Unsupported payable [{$checkout->getAttribute('payable_type')}].");
         }
+    }
+
+    public static function isFailedStatus(?string $status): bool
+    {
+        return in_array(strtoupper((string) $status), self::FAILED_CHARGE_STATUSES, true);
+    }
+
+    /** Why the payment failed, in the reader's language. */
+    public static function failureReason(?string $status, ?string $locale = null): string
+    {
+        return __(match (strtoupper((string) $status)) {
+            'DECLINED', 'RESTRICTED' => 'The bank declined the card',
+            'CANCELLED', 'ABANDONED' => 'The payment was cancelled before it was completed',
+            'FAILED', 'VOID' => 'The payment failed',
+            'AMOUNT_MISMATCH' => 'The paid amount does not match the requested amount',
+            default => 'The payment was not completed in time',
+        }, [], $locale);
     }
 
     private function applyRefund(array $data): Refund

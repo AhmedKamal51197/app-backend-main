@@ -40,6 +40,13 @@ class LoginController extends BaseApiController
             );
         }
 
+        if (!$user->active) {
+            return $this->jsonError(
+                message: __('The account is not active, Contact support to enable your account. '),
+                code: Response::HTTP_FORBIDDEN
+            );
+        }
+
         $user->update([
             'last_login_at' => now(),
             'fcm_token' => $request->fcm_token ?? $user->fcm_token

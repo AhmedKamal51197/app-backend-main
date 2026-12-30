@@ -98,6 +98,30 @@ class AdminOrderService
     }
 
     /**
+     * The reports: disputes and cancel requests, waiting for the admin or already decided.
+     *
+     * @param string $state open | resolved | '' (all)
+     * @param string $search order code, or the name of the client or freelancer
+     */
+    public function disputes(string $state, string $search, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
+    {
+        $open = [OrderStatusEnum::DISPUTED->value, OrderStatusEnum::CANCEL_PENDING->value];
+
+        return Order::query()
+            ->when($state === 'open', fn ($query) => $query->whereIn('status', $open))
+            ->when($state === 'resolved', fn ($query) => $query->whereNotNull('dispute_decision')->whereNotIn('status', $open))
+            ->when(!in_array($state, ['open', 'resolved'], true), fn ($query) => $query
+                ->where(fn ($q) => $q->whereIn('status', $open)->orWhereNotNull('dispute_decision')))
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->where('code', 'like', "%{$search}%")
+                ->orWhereHas('seeker', fn ($user) => $user->where('name', 'like', "%{$search}%"))
+                ->orWhereHas('provider', fn ($user) => $user->where('name', 'like', "%{$search}%"))))
+            ->with(['seeker', 'provider', 'orderable' => fn ($morph) => $morph->morphWith([ServicePackage::class => ['service']])])
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+    }
+
+    /**
      * Show order details
      *
      * @param Order $order
@@ -155,7 +179,33 @@ class AdminOrderService
             ]);
 
 
-            $order->update(['status' => OrderStatusEnum::CANCELLED->value]);
+            $order->update([
+                'status' => OrderStatusEnum::CANCELLED->value,
+                'cancelled_at' => now(),
+                'dispute_decision' => 'client_favored',
+                'dispute_resolved_at' => now(),
+            ]);
+
+            if ($order->orderable instanceof Project) {
+                $order->orderable->update(['status' => ProjectStatusEnum::CANCELLED->value]);
+                $order->orderable->selectedProposal?->update(['status' => ProposalStatusEnum::CANCELLED->value]);
+            }
+
+            // a dispute has no refund request yet: the client was right, everything they paid goes back
+            $requested = \App\Models\RefundRequest::query()
+                ->where('refundable_type', Order::class)
+                ->where('refundable_id', $order->id)
+                ->where('status', '!=', \App\Enums\RefundRequestStatusEnum::REJECTED->value)
+                ->exists();
+            if (!$requested) {
+                \App\Models\RefundRequest::create([
+                    'amount' => $order->paidAmount(),
+                    'refundable_id' => $order->id,
+                    'refundable_type' => Order::class,
+                    'status' => \App\Enums\RefundRequestStatusEnum::PENDING->value,
+                    'reason' => $order->disputed_reason ?: __('Order cancelled'),
+                ]);
+            }
 
             (new OrderNotificationService())->cancelled($order);
 
@@ -321,7 +371,9 @@ class AdminOrderService
         try {
             $order->update([
                 'status' => OrderStatusEnum::CANCELLED->value,
-                'cancelled_at' => now()
+                'cancelled_at' => now(),
+                'dispute_decision' => 'client_favored',
+                'dispute_resolved_at' => now(),
             ]);
 
             if ($order->orderable instanceof Project) {
@@ -370,6 +422,8 @@ class AdminOrderService
             $order->update([
                 'status' => $states['order'],
                 'status_before_cancel' => null,
+                'dispute_decision' => 'rejected',
+                'dispute_resolved_at' => now(),
             ]);
 
             // The refund asked with the cancellation will not happen.
@@ -377,7 +431,7 @@ class AdminOrderService
                 ->where('refundable_type', Order::class)
                 ->where('refundable_id', $order->id)
                 ->where('status', \App\Enums\RefundRequestStatusEnum::PENDING->value)
-                ->update(['status' => \App\Enums\RefundRequestStatusEnum::REJECTED->value, 'reason' => __('Cancellation request rejected')]);
+                ->update(['status' => \App\Enums\RefundRequestStatusEnum::REJECTED->value, 'rejection_reason' => __('Cancellation request rejected')]);
 
             if ($order->orderable instanceof Project) {
 

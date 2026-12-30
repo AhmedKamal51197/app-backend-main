@@ -26,7 +26,10 @@ class RefundRequestResource extends JsonResource
             'id' => $this->uuid,
             'amount' => round($this->amount ?? 0, 2),
             'status' => $this->status,
-            'reason' => $this->reason,
+            // declined = the admin's reason, else why the refund was asked
+            'reason' => $this->status === 'rejected' ? ($this->rejection_reason ?? $this->reason) : $this->reason,
+            'request_reason' => $this->reason,
+            'rejection_reason' => $this->status === 'rejected' ? $this->rejection_reason : null,
             // The refund recipient (the order's seeker), set on the model in the service.
             'user' => $this->user ? UserMiniResource::make($this->user) : null,
             'current_balance' => $this->when(isset($this->current_balance), round($this->current_balance ?? 0, 2)),

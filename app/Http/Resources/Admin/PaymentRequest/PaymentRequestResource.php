@@ -26,6 +26,8 @@ class PaymentRequestResource extends JsonResource
             'net_amount' => round($this->net_amount ?? $this->amount ?? 0, 2),
             'status' => $this->status,
             'notes' => $this->notes,
+            // why the admin declined it (null otherwise)
+            'reason' => $this->status === 'rejected' ? $this->notes : null,
             'user' => UserMiniResource::make($this->whenLoaded('user')),
             'current_balance' => $this->when(isset($this->current_balance), round($this->current_balance ?? 0, 2)),
             'withdrawal_methods' => $this->when(isset($this->withdrawal_methods), $this->withdrawal_methods ?? []),

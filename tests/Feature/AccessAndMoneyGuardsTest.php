@@ -208,8 +208,8 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->assertEquals(100, RefundRequest::first()->amount); // a cancel keeps the fees
 
         $this->postJson('/api/v1/projects/'.$project->uuid.'/cancel/withdraw')->assertOk();
-        $this->assertSame('approval_pending', Order::first()->status);
-        $this->assertSame('pending', $project->fresh()->status);
+        $this->assertSame('in_progress', Order::first()->status);
+        $this->assertSame('in_progress', $project->fresh()->status);
         $this->assertSame(0, RefundRequest::count());
     }
 
@@ -339,6 +339,168 @@ class AccessAndMoneyGuardsTest extends TestCase
         $this->postJson($url.'/reject')->assertStatus(400);
         $this->postJson($url.'/cancel-request', ['cancellation_reason' => 'I am not available this month'])->assertOk();
         $this->assertEquals(110, RefundRequest::where('refundable_id', $order->id)->sole()->amount);
+        $this->assertDatabaseHas('notifications', ['user_id' => $this->client->id, 'type' => 'order_cancelled_by_freelancer']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $this->freelancer->id, 'type' => 'order_cancelled_by_you']);
+    }
+
+    public function test_a_paid_project_is_active_and_its_money_is_pending(): void
+    {
+        [$project, $proposal] = $this->project();
+        $this->assertSame('unpaid', $project->paymentStatus());
+        $this->capture($this->checkout($project, $proposal, 'chg_1'));
+
+        $this->assertSame(['in_progress', 'paid'], [$project->fresh()->status, $project->fresh()->paymentStatus()]);
+        $this->assertSame('in_progress', $proposal->fresh()->status);
+        $this->assertNotNull($project->fresh()->started_at);
+        $order = Order::sole();
+        $this->assertSame('in_progress', $order->status);
+
+        // what the client paid, and what the freelancer will earn after the 10% commission
+        $this->assertEquals([110, 90], [$this->client->pendingBalance(), $this->freelancer->pendingBalance()]);
+        Passport::actingAs($this->user('root'));
+        foreach (['seeker' => 110, 'provider' => 90] as $role => $amount) {
+            $this->getJson('/admin/v1/wallets?user_role='.$role)->assertOk()->assertJsonPath('data.user_wallets.data.0.pending_balance', $amount);
+        }
+        $this->getJson('/admin/v1/projects')->assertOk()->assertSee('"payment_status":"paid"', false);
+
+        // released: earned, not pending any more
+        $order->update(['status' => 'release_pending']);
+        app(OrderService::class)->release($order->fresh());
+        $this->assertEquals([0, 0, 90], [$this->client->pendingBalance(), $this->freelancer->pendingBalance(), $this->freelancer->walletBalance()]);
+    }
+
+    public function test_orders_waiting_for_the_freelancer_become_active(): void
+    {
+        [$project, $proposal] = $this->project();
+        $project->update(['selected_proposal_id' => $proposal->id]);
+        $proposal->update(['status' => 'accepted']);
+        $waiting = $this->order($project, 'approval_pending');
+        [$unpaid] = $this->project();
+        [$asked] = $this->project();
+        $asked->update(['status' => 'cancel_pending']);
+        $cancelling = $this->order($asked, 'cancel_pending');
+        $cancelling->update(['status_before_cancel' => 'approval_pending']);
+        $cancelled = $this->order($asked, 'cancelled');
+
+        $migration = require database_path('migrations/2026_12_30_000001_projects_start_after_payment.php');
+        $migration->moveExistingRows();
+
+        $this->assertSame('in_progress', $waiting->fresh()->status);
+        $this->assertNotNull($waiting->fresh()->approved_at);
+        $this->assertSame(['in_progress', 'in_progress'], [$project->fresh()->status, $proposal->fresh()->status]);
+        $this->assertSame(['pending', 'cancel_pending'], [$unpaid->fresh()->status, $asked->fresh()->status]);
+        $this->assertSame(['cancel_pending', 'in_progress'], [$cancelling->fresh()->status, $cancelling->fresh()->status_before_cancel]);
+        $this->assertSame('client_favored', $cancelled->fresh()->disputeInfo()['decision']);
+    }
+
+    public function test_a_paid_project_tells_both_sides_it_is_active(): void
+    {
+        [$project] = $this->project();
+        // sent directly: under the test's own transaction, Laravel drops the callbacks of nested ones
+        (new \App\Services\Notifications\OrderNotificationService())->newOrder($this->order($project, 'in_progress'), 110);
+
+        $this->assertDatabaseHas('notifications', ['user_id' => $this->client->id, 'type' => 'project_order_placed']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $this->freelancer->id, 'type' => 'project_order_received']);
+    }
+
+    public function test_the_reports_list_keeps_the_decided_ones(): void
+    {
+        $orders = [];
+        foreach (['chg_1', 'chg_2', 'chg_3'] as $charge) {
+            [$project, $proposal] = $this->project();
+            $this->capture($this->checkout($project, $proposal, $charge));
+            $orders[] = Order::latest('id')->first();
+        }
+        Passport::actingAs($this->client);
+        foreach ($orders as $order) {
+            $order->update(['status' => 'release_pending']);
+            $this->postJson('/api/v1/orders/'.$order->uuid.'/dispute', ['disputed_reason' => 'The work is not what we agreed'])->assertOk();
+        }
+
+        Passport::actingAs($this->user('root'));
+        $this->postJson('/admin/v1/orders/'.$orders[0]->uuid.'/cancel')->assertOk();
+        $this->postJson('/admin/v1/orders/'.$orders[1]->uuid.'/reject-cancellation')->assertOk();
+
+        $this->assertSame(['cancelled', 'cancelled'], [$orders[0]->fresh()->status, $orders[0]->orderable->fresh()->status]);
+        $this->assertEquals([110], RefundRequest::pluck('amount')->all()); // the client was right: all of it
+        $this->assertSame(['release_pending', 'in_progress'], [$orders[1]->fresh()->status, $orders[1]->orderable->fresh()->status]);
+
+        $url = '/admin/v1/orders/disputed';
+        $this->getJson($url)->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson($url.'?state=open')->assertJsonCount(1, 'data')->assertJsonPath('data.0.dispute', ['state' => 'open', 'decision' => null, 'resolved_at_iso' => null]);
+        $decisions = collect($this->getJson($url.'?state=resolved')->assertJsonCount(2, 'data')->json('data'))->pluck('dispute.decision', 'id');
+        $this->assertSame(['client_favored', 'rejected'], [$decisions[$orders[0]->uuid], $decisions[$orders[1]->uuid]]);
+        $this->getJson($url.'?search=nobody')->assertJsonCount(0, 'data');
+        $this->getJson($url.'?search='.urlencode($this->client->name))->assertJsonCount(3, 'data');
+        $this->getJson('/admin/v1/orders/'.$orders[1]->uuid)->assertOk()->assertJsonPath('data.dispute.state', 'resolved');
+    }
+
+    public function test_unpaid_top_ups_are_listed_in_the_deposits(): void
+    {
+        $topUp = fn (string $id, array $more = []) => PaymentGatewayCheckout::forceCreate($more + [
+            'amount' => 500, 'payable_id' => $this->client->id, 'payable_type' => User::class,
+            'user_id' => $this->client->id, 'payment_gateway' => 'tap', 'gateway_reference' => $id, 'gateway_status' => 'INITIATED', 'currency' => 'SAR',
+        ])->fresh();
+        $fake = fn (string $id, string $status) => Http::fake(['*/charges/'.$id => Http::response(['id' => $id, 'status' => $status, 'amount' => 500, 'currency' => 'SAR'])]);
+
+        $open = $topUp('chg_open');
+        $old = $topUp('chg_old', ['created_at' => now()->subDays(5)]);
+        $refused = $topUp('chg_no');
+        $paid = $topUp('chg_yes');
+        $fake('chg_no', 'DECLINED');
+        $fake('chg_yes', 'CAPTURED');
+        foreach (['chg_no', 'chg_no', 'chg_yes'] as $id) {
+            app(TapService::class)->syncCharge($id);
+        }
+
+        $this->assertSame(1, DB::table('notifications')->where(['user_id' => $this->client->id, 'type' => 'wallet_topup_failed'])->count());
+        $this->assertStringContainsString('رفض البنك البطاقة', DB::table('notifications')->where('type', 'wallet_topup_failed')->value('body'));
+        $this->assertEquals(0, $this->client->pendingBalance()); // a page that was only opened is not money
+
+        Passport::actingAs($this->user('root'));
+        $list = fn (string $query = '') => $this->getJson('/admin/v1/wallets?'.$query, ['app-language' => 'ar'])->assertOk()->json('data.deposits');
+        $all = $list();
+        $this->assertSame(4, $all['meta']['total_items']);
+        $rows = collect($all['data'])->keyBy('id');
+        $this->assertSame(['processing', null], [$rows[$open->uuid]['status'], $rows[$open->uuid]['reason']]);
+        $this->assertSame(['rejected', 'رفض البنك البطاقة'], [$rows[$refused->uuid]['status'], $rows[$refused->uuid]['reason']]);
+        $this->assertSame('rejected', $rows[$old->uuid]['status']);
+        $this->assertSame($this->client->uuid, $rows[$open->uuid]['user']['id']);
+        foreach (['processing' => 1, 'rejected' => 2, 'completed' => 1] as $status => $count) {
+            $this->assertCount($count, $list('deposit_status='.$status)['data'], $status);
+        }
+        $done = $list('deposit_status=completed')['data'][0];
+        $this->assertEquals([0, 500, 500], [$done['balance_before'], $done['credit_amount'], $done['balance_after']]);
+        $this->assertCount(2, $list('deposits_limit=2&deposits_page=2')['data']);
+    }
+
+    public function test_a_declined_refund_keeps_both_reasons(): void
+    {
+        [$project] = $this->project();
+        $refund = RefundRequest::create(['amount' => 100, 'refundable_id' => $this->order($project, 'cancelled')->id, 'refundable_type' => Order::class, 'status' => 'pending', 'reason' => 'Client reason']);
+        Passport::actingAs($this->user('root'));
+        $this->postJson('/admin/v1/refund-requests/'.$refund->uuid.'/reject', ['reason' => 'Admin reason'])->assertOk();
+
+        $this->getJson('/admin/v1/wallets')->assertOk()
+            ->assertJsonPath('data.refunds.data.0.reason', 'Admin reason')
+            ->assertJsonPath('data.refunds.data.0.request_reason', 'Client reason');
+    }
+
+    public function test_a_disabled_account_is_signed_out_and_cannot_sign_in(): void
+    {
+        $supervisor = $this->user('root');
+        $token = $supervisor->tokens()->create(['id' => Str::random(40), 'client_id' => 1, 'revoked' => false]);
+
+        Passport::actingAs($this->user('root'));
+        $this->postJson('/admin/v1/users/'.$supervisor->uuid.'/toggle-active')->assertOk();
+        $this->assertTrue((bool) $token->fresh()->revoked);
+
+        $login = ['email' => $supervisor->email, 'password' => 'secret-password'];
+        $this->postJson('/api/auth/login', $login, ['app-language' => 'ar'])->assertStatus(403)
+            ->assertJsonPath('message', 'الحساب غير مفعّل، تواصل مع الدعم لتفعيل حسابك.');
+
+        Passport::actingAs($supervisor->fresh());
+        $this->getJson('/admin/v1/users')->assertStatus(401);
     }
 
     public function test_a_cancel_asked_by_the_freelancer_refunds_everything(): void
@@ -346,17 +508,22 @@ class AccessAndMoneyGuardsTest extends TestCase
         [$project, $proposal] = $this->project();
         $this->capture($this->checkout($project, $proposal, 'chg_1'));
         $order = Order::first();
-        app(OrderService::class)->approve($order);
         $url = '/api/v1/orders/'.$order->uuid.'/cancel-request';
 
         Passport::actingAs($this->freelancer);
         $this->postJson($url, ['cancellation_reason' => 'I cannot finish this work'])->assertOk();
         $this->assertEquals([110], RefundRequest::pluck('amount')->all());
-        $this->postJson($url.'/withdraw')->assertOk();
+        // cancelled at once: nothing for the admin to decide, nothing to withdraw
+        $this->assertSame(['cancelled', 'provider', null], [$order->fresh()->status, $order->fresh()->cancelled_by, $order->fresh()->disputeInfo()]);
+        $this->assertSame('cancelled', $project->fresh()->status);
+        $this->postJson($url.'/withdraw')->assertStatus(400);
 
         // the client changes their mind: the price, without the fees
+        RefundRequest::query()->delete();
+        [$project, $proposal] = $this->project();
+        $this->capture($this->checkout($project, $proposal, 'chg_2'));
         Passport::actingAs($this->client);
-        $this->postJson($url, ['cancellation_reason' => 'I do not need it anymore'])->assertOk();
+        $this->postJson('/api/v1/orders/'.Order::latest('id')->first()->uuid.'/cancel-request', ['cancellation_reason' => 'I do not need it anymore'])->assertOk();
         $this->assertEquals([100], RefundRequest::pluck('amount')->all());
     }
 
@@ -373,6 +540,7 @@ class AccessAndMoneyGuardsTest extends TestCase
         PaymentGatewayCheckout::query()->update(['is_processed' => false]);
         $this->assertEquals(100, $order->paidAmount());
 
+        $order->fresh()->update(['status' => 'approval_pending']); // an order from before 30/12
         app(OrderService::class)->reject($order->fresh());
         $this->assertEquals([110], RefundRequest::pluck('amount')->all());
 

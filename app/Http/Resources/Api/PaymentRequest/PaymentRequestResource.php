@@ -26,6 +26,8 @@ class PaymentRequestResource extends JsonResource
             'net_amount' => round($this->net_amount ?? $this->amount, 2),
             'status' => $this->status,
             'notes' => $this->notes,
+            // why the admin declined it (null otherwise)
+            'reason' => $this->status === 'rejected' ? $this->notes : null,
             'user' => UserMiniResource::make($this->whenLoaded('user')),
             'created_at' => $this->created_at?->format('Y-m-d H:i:s'),
             'created_at_iso' => $this->created_at?->toIso8601String(),

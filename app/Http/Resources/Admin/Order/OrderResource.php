@@ -45,6 +45,10 @@ class OrderResource extends JsonResource
             'cancelled_at_iso' => $this->cancelled_at?->toIso8601String(),
             'cancellation_reason' => $this->cancellation_reason,
             'cancelled_by' => $this->cancelled_by,
+            // same shape as on projects (null = no request)
+            'cancellation' => $this->resource->cancellationInfo($request->user()),
+            // the report on this order and the admin's decision (null = no report)
+            'dispute' => $this->resource->disputeInfo(),
             'disputed_reason' => $this->disputed_reason,
             'disputed_by' => $this->disputed_by,
             'disputed_at' => $this->disputed_at?->format('Y-m-d H:i:s'),

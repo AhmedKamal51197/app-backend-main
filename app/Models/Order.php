@@ -28,6 +28,7 @@ class Order extends Model
         'completed_at' => 'datetime',
         'disputed_at' => 'datetime',
         'refunded_at' => 'datetime',
+        'dispute_resolved_at' => 'datetime',
     ];
     /**
      * Guarded (id)
@@ -267,6 +268,24 @@ class Order extends Model
         if ($refunded) {
             throw new \Exception(__('The refund of this order was already approved'));
         }
+    }
+
+    /**
+     * The dispute or cancel request the admin has to decide, for the dashboard (null = none).
+     */
+    public function disputeInfo(): ?array
+    {
+        $open = in_array($this->status, [\App\Enums\OrderStatusEnum::DISPUTED->value, \App\Enums\OrderStatusEnum::CANCEL_PENDING->value], true);
+        if (!$open && !$this->dispute_decision) {
+            return null;
+        }
+
+        return [
+            'state' => $open ? 'open' : 'resolved',
+            // client_favored | rejected
+            'decision' => $open ? null : $this->dispute_decision,
+            'resolved_at_iso' => $open ? null : $this->dispute_resolved_at?->toIso8601String(),
+        ];
     }
 
     /**

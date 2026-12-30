@@ -151,15 +151,20 @@ class ProjectService
      */
     public function cancel(Project $project, array $data, bool $checkStatus = true): Project
     {
-        if ($checkStatus && $project->status !== ProjectStatusEnum::PENDING->value) {
-            throw new Exception(__('Can only cancel pending projects'));
-        }
-
-        // Paid and waiting for the freelancer: the request goes through the order, so the refund is requested too.
-        if ($checkStatus && ($order = $project->orders()->where('status', \App\Enums\OrderStatusEnum::APPROVAL_PENDING->value)->latest('id')->first())) {
+        // Paid: the request goes through the order, so the refund is requested too.
+        if ($checkStatus && ($order = $project->orders()->whereIn('status', [
+            \App\Enums\OrderStatusEnum::APPROVAL_PENDING->value,
+            \App\Enums\OrderStatusEnum::IN_PROGRESS->value,
+            \App\Enums\OrderStatusEnum::RELEASE_PENDING->value,
+            \App\Enums\OrderStatusEnum::REVISION->value,
+        ])->latest('id')->first())) {
             app(\App\Services\Order\OrderService::class)->requestCancel($order, $data);
 
             return $project->fresh(['user.avatar', 'attachments', 'proposals.user', 'proposals.attachments', 'selectedProposal.user', 'selectedProposal.attachments', 'category', 'subCategory']);
+        }
+
+        if ($checkStatus && $project->status !== ProjectStatusEnum::PENDING->value) {
+            throw new Exception(__('Can only cancel pending projects'));
         }
 
         DB::beginTransaction();

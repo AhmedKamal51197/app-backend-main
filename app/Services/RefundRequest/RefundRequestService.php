@@ -73,7 +73,7 @@ class RefundRequestService
 
             $refundRequest->update([
                 'status' => RefundRequestStatusEnum::REJECTED->value,
-                'reason' => $reason !== null && $reason !== '' ? $reason : $refundRequest->reason,
+                'rejection_reason' => $reason !== null && $reason !== '' ? $reason : null,
             ]);
 
             $this->notifyClient($refundRequest, 'refund_rejected', $reason);

@@ -28,7 +28,7 @@ class ActiveMiddleware
             }
 
             if (!(request()->user()->active)) {
-                return $this->jsonError(__('The account is not active, Contact support to enable your account. '));
+                return $this->jsonError(__('The account is not active, Contact support to enable your account. '), 401);
             }
         }
         return $next($request);

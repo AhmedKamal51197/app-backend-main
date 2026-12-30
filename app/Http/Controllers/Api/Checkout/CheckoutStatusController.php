@@ -20,13 +20,6 @@ use Throwable;
 class CheckoutStatusController extends BaseApiController
 {
     /**
-     * Tap statuses after which the checkout will never be paid
-     */
-    private const FAILED_STATUSES = [
-        'ABANDONED', 'CANCELLED', 'DECLINED', 'FAILED', 'RESTRICTED', 'TIMEDOUT', 'VOID', 'AMOUNT_MISMATCH',
-    ];
-
-    /**
      * Call the service
      *
      * @param TapService $tapService
@@ -94,7 +87,7 @@ class CheckoutStatusController extends BaseApiController
             return 'paid';
         }
 
-        return in_array(strtoupper((string) $checkout->getAttribute('gateway_status')), self::FAILED_STATUSES, true)
+        return TapService::isFailedStatus($checkout->getAttribute('gateway_status'))
             ? 'failed'
             : 'pending';
     }

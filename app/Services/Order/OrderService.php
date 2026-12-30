@@ -162,13 +162,16 @@ class OrderService
                 'code' => '123456',
                 'orderable_id' => $project->getAttribute('id'),
                 'orderable_type' => Project::class,
-                'status' => OrderStatusEnum::APPROVAL_PENDING->value,
+                // paid = active, the freelancer doesn't have to accept it
+                'status' => OrderStatusEnum::IN_PROGRESS->value,
+                'approved_at' => now(),
                 'seeker_id' => $seeker->getAttribute('id'),
                 'provider_id' => $proposal->user_id,
                 'category_id' =>  $project->category_id,
                 'sub_category_id' =>  $project->sub_category_id,
                 'time' => $proposal->time,
             ]);
+            $this->projectService->updateStatusWhenApproved($project);
 
             // Link existing chat to this order if exists
             $existingChat = Chat::where('chattable_type', Project::class)
@@ -559,7 +562,9 @@ class OrderService
                 'status' => OrderStatusEnum::CANCEL_PENDING->value,
                 'cancellation_reason' => $data['cancellation_reason'] ?? null,
                 'cancelled_by' => $cancelledBy,
-                'disputed_by' => $cancelledBy
+                'disputed_by' => $cancelledBy,
+                'dispute_decision' => null,
+                'dispute_resolved_at' => null,
             ]);
 
             RefundRequest::create([
@@ -576,7 +581,17 @@ class OrderService
             }
 
 
-            (new OrderNotificationService())->cancellationRequested($order, $user, $data['cancellation_reason'] ?? null);
+            if ($cancelledBy === 'provider') {
+                // the freelancer gives the work up: cancelled at once, the admin only sends the money back
+                $order->update(['status' => OrderStatusEnum::CANCELLED->value, 'cancelled_at' => now()]);
+                if ($order->orderable instanceof Project) {
+                    $order->orderable->update(['status' => ProjectStatusEnum::CANCELLED->value]);
+                    $order->orderable->selectedProposal?->update(['status' => ProposalStatusEnum::CANCELLED->value]);
+                }
+                (new OrderNotificationService())->cancelledByFreelancer($order, $data['cancellation_reason'] ?? null);
+            } else {
+                (new OrderNotificationService())->cancellationRequested($order, $user, $data['cancellation_reason'] ?? null);
+            }
 
             DB::commit();
 
@@ -670,9 +685,14 @@ class OrderService
 
 
             $order->update([
+                // declined by the admin = back to this status
+                'status_before_cancel' => $order->getAttribute('status'),
                 'status' => OrderStatusEnum::DISPUTED->value,
                 'disputed_reason' => $data['disputed_reason'] ?? null,
                 'disputed_by' => $disputedBy,
+                'disputed_at' => now(),
+                'dispute_decision' => null,
+                'dispute_resolved_at' => null,
             ]);
 
             if ($order->orderable instanceof Project) {

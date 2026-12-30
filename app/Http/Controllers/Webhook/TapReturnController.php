@@ -49,7 +49,12 @@ class TapReturnController extends Controller
             return $this->redirect($checkout, 'pending');
         }
 
-        return $this->redirect($checkout, $checkout->getAttribute('is_processed') ? 'paid' : 'failed');
+        // the bank may still be confirming: only a final refusal is a failure
+        return $this->redirect($checkout, match (true) {
+            (bool) $checkout->getAttribute('is_processed') => 'paid',
+            TapService::isFailedStatus($checkout->getAttribute('gateway_status')) => 'failed',
+            default => 'pending',
+        });
     }
 
     /**

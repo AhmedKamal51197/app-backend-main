@@ -87,6 +87,16 @@ class NotificationCatalog
             'ar' => ['طلب جديد', 'اشترى :name خدمتك «:title». الطلب نشط الآن، ابدأ التنفيذ.'],
             'en' => ['New order', ':name bought your service ":title". The order is active now, you can start working.'],
         ],
+        'project_order_placed' => [
+            'role' => 'client', 'reference' => Ref::ORDER,
+            'ar' => ['تم الدفع وبدأ مشروعك', 'تم دفع :amount ر.س، ومشروعك «:title» صار نشطًا عند المستقل.'],
+            'en' => ['Payment successful, your project is active', 'You paid SAR :amount and your project ":title" is now active with the freelancer.'],
+        ],
+        'project_order_received' => [
+            'role' => 'freelancer', 'reference' => Ref::ORDER,
+            'ar' => ['بدأ المشروع', 'دفع :name قيمة المشروع «:title». المشروع نشط الآن، ابدأ التنفيذ.'],
+            'en' => ['The project has started', ':name paid for the project ":title". It is active now, you can start working.'],
+        ],
         'order_accepted' => [
             'role' => 'client', 'reference' => Ref::ORDER,
             'ar' => ['بدأ العمل على طلبك', 'قبل المستقل طلبك «:title» وبدأ العمل عليه.'],
@@ -149,6 +159,16 @@ class NotificationCatalog
             'ar' => ['تم رفض طلب الإلغاء', 'رفضت الإدارة طلب إلغاء الطلب «:title»، وعاد الطلب قيد التنفيذ.'],
             'en' => ['Cancellation declined', 'The request to cancel ":title" was declined. The order is in progress again.'],
         ],
+        'order_cancelled_by_freelancer' => [
+            'role' => 'client', 'reference' => Ref::ORDER,
+            'ar' => ['ألغى المستقل الطلب', 'ألغى المستقل الطلب «:title»، وسيُعاد إليك المبلغ كاملًا: :amount ر.س.'],
+            'en' => ['The freelancer cancelled the order', 'The freelancer cancelled ":title". You will get the full amount back: SAR :amount.'],
+        ],
+        'order_cancelled_by_you' => [
+            'role' => 'freelancer', 'reference' => Ref::ORDER,
+            'ar' => ['ألغيت الطلب', 'تم إلغاء الطلب «:title» بناءً على طلبك.'],
+            'en' => ['You cancelled the order', 'The order ":title" was cancelled as you asked.'],
+        ],
         'order_cancelled' => [
             'role' => 'both', 'reference' => Ref::ORDER,
             'ar' => ['تم إلغاء الطلب', 'ألغت الإدارة الطلب «:title».'],
@@ -187,6 +207,11 @@ class NotificationCatalog
             'role' => 'both', 'reference' => Ref::WALLET,
             'ar' => ['تم شحن محفظتك', 'أُضيف :amount ر.س إلى رصيد محفظتك.'],
             'en' => ['Wallet topped up', 'SAR :amount was added to your wallet balance.'],
+        ],
+        'wallet_topup_failed' => [
+            'role' => 'both', 'reference' => Ref::WALLET,
+            'ar' => ['لم يتم شحن محفظتك', 'رُفضت عملية شحن المحفظة بمبلغ :amount ر.س، ولم يُضف شيء إلى رصيدك.'],
+            'en' => ['Wallet top-up failed', 'Your wallet top-up of SAR :amount was declined. Nothing was added to your balance.'],
         ],
         'refund_approved' => [
             'role' => 'client', 'reference' => Ref::ORDER,

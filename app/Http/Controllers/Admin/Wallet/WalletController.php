@@ -43,6 +43,8 @@ class WalletController extends BaseAdminController
             'user_role' => $request->input('user_role', 'seeker'),
             'deposits_limit' => $request->input('deposits_limit', Setting::PAGE_RESULT_LIMIT),
             'deposits_page' => $request->input('deposits_page', Setting::PAGE),
+            // processing | completed | rejected (empty = all)
+            'deposit_status' => $request->input('deposit_status', ''),
             'withdrawals_limit' => $request->input('withdrawals_limit', Setting::PAGE_RESULT_LIMIT),
             'withdrawals_page' => $request->input('withdrawals_page', Setting::PAGE),
             'withdrawal_status' => $request->input('withdrawal_status', ''),

@@ -2,7 +2,6 @@
 
 namespace App\Services\Notifications;
 
-use App\Enums\OrderStatusEnum;
 use App\Models\Order;
 use App\Models\Project;
 use App\Models\User;
@@ -67,8 +66,8 @@ class OrderNotificationService
      */
     public function newOrder(Order $order, ?float $paidAmount = null): void
     {
-        // a service starts at once, a project waits for the freelancer to accept it
-        $prefix = $order->getAttribute('status') === OrderStatusEnum::IN_PROGRESS->value ? 'service_' : '';
+        // active at once, nothing to accept
+        $prefix = $order->orderable instanceof Project ? 'project_' : 'service_';
 
         UserNotifier::send($order->seeker, $prefix.'order_placed',
             $this->vars($order, ['amount' => $paidAmount ?? $order->getAttribute('price')]),
@@ -103,6 +102,17 @@ class OrderNotificationService
         foreach ([$order->seeker, $order->provider] as $user) {
             UserNotifier::send($user, 'order_cancelled', $this->vars($order), $this->data($order), $this->key('order_cancelled', $order));
         }
+    }
+
+    /**
+     * The freelancer gave the order up: it is cancelled without waiting for the admin.
+     */
+    public function cancelledByFreelancer(Order $order, ?string $reason = null): void
+    {
+        UserNotifier::send($order->seeker, 'order_cancelled_by_freelancer',
+            $this->vars($order, ['amount' => $order->paidAmount(), 'reason' => $reason]),
+            $this->data($order), $this->key('order_cancelled', $order));
+        UserNotifier::send($order->provider, 'order_cancelled_by_you', $this->vars($order), $this->data($order), $this->key('order_cancelled', $order));
     }
 
     /**

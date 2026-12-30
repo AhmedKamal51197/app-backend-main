@@ -328,6 +328,11 @@ class UsersService
     {
         $user->update(['active' => !$user->active]);
 
+        // disabled = signed out everywhere, now
+        if (!$user->active) {
+            $user->tokens()->update(['revoked' => true]);
+        }
+
         return $user;
     }
 

@@ -31,6 +31,8 @@ class ProjectResource extends JsonResource
             'max_price' => $this->max_price,
             'time' => $this->time,
             'status' => $this->status,
+            // unpaid | paid | refunded
+            'payment_status' => $this->resource->paymentStatus(),
             'is_approved' => $this->is_approved,
             // under_review | approved | rejected (rejected = an admin rejected it, see rejection_reason)
             'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),

@@ -2,6 +2,9 @@
 
 namespace App\Services\Wallet;
 
+use App\Models\PaymentGateway\PaymentGatewayCheckout;
+use App\Services\Payment\TapService;
+use Illuminate\Support\Facades\DB;
 use App\Models\PaymentRequest;
 use App\Models\RefundRequest;
 use App\Models\Setting;
@@ -26,7 +29,7 @@ class AdminWalletService
         return [
             'analytics' => $this->getAnalytics(),
             'user_wallets' => $this->getUserWallets($data['user_wallets_limit'], $data['user_wallets_page'], $data['user_role'] ?? 'seeker'),
-            'deposits' => $this->getDeposits($data['deposits_limit'], $data['deposits_page']),
+            'deposits' => $this->getDeposits($data['deposits_limit'], $data['deposits_page'], $data['deposit_status'] ?? null),
             'withdrawals' => $this->getWithdrawals($data['withdrawals_limit'], $data['withdrawals_page'], $data['withdrawal_status']),
             'refunds' => $this->getRefunds($data['refunds_limit'] ?? Setting::PAGE_RESULT_LIMIT, $data['refunds_page'] ?? Setting::PAGE, $data['refund_status'] ?? null),
         ];
@@ -81,14 +84,14 @@ class AdminWalletService
             ->orderByDesc('created_at')
             ->paginate($perPage, ['*'], 'page', $page);
 
-        $users->getCollection()->transform(function ($user) {
+        $users->getCollection()->transform(function ($user) use ($role) {
             $user->balance = $user->walletBalance();
 
             $user->withdraw_balance = $user->paymentRequests()
                 ->where('status', 'approved')
                 ->sum('amount');
 
-            $user->pending_balance = $user->pendingBalance();
+            $user->pending_balance = $user->pendingBalance($role);
 
             $user->spent_balance = $user->totalSpending();
 
@@ -99,34 +102,64 @@ class AdminWalletService
     }
 
     /**
-     * Get deposits (wallet credits)
+     * Deposits: the wallet credits, and the top-ups that are not paid (processing or rejected).
      *
-     * @param int $perPage
-     * @param int $page
-     *
-     * @return LengthAwarePaginator
+     * @param string|null $status processing | completed | rejected (null = all)
      */
-    public function getDeposits(int $perPage = Setting::PAGE_RESULT_LIMIT, int $page = 1)
+    public function getDeposits(int $perPage = Setting::PAGE_RESULT_LIMIT, int $page = 1, ?string $status = null)
     {
-        $deposits = Wallet::where('credit', '>', 0)
-            ->with(['user', 'referencable'])
-            ->orderByDesc('created_at')
+        $credits = Wallet::query()->toBase()->where('credit', '>', 0)
+            ->selectRaw("id, 'wallet' as source, created_at");
+        $topUps = fn (bool $rejected) => PaymentGatewayCheckout::query()->toBase()
+            ->where('payable_type', User::class)
+            ->where('is_processed', false)
+            ->where(fn ($query) => $rejected ? $this->rejectedTopUp($query) : $query->whereNot(fn ($q) => $this->rejectedTopUp($q)))
+            ->selectRaw("id, 'checkout' as source, created_at");
+
+        $rows = match ($status) {
+            'completed' => $credits,
+            'processing' => $topUps(false),
+            'rejected' => $topUps(true),
+            default => $credits->unionAll($topUps(false))->unionAll($topUps(true)),
+        };
+
+        $deposits = DB::query()->fromSub($rows, 'deposits')
+            ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate($perPage, ['*'], 'page', $page);
 
-        // Calculate balance before and after for each deposit
-        $deposits->getCollection()->transform(function ($wallet) {
-            $balanceBefore = Wallet::where('user_id', $wallet->user_id)
-                ->where('created_at', '<', $wallet->created_at)
-                ->selectRaw('balance')
-                ->value('balance') ?? 0;
+        $ids = $deposits->getCollection()->groupBy('source')->map->pluck('id');
+        $wallets = Wallet::with(['user', 'referencable'])->findMany($ids['wallet'] ?? [])->keyBy('id');
+        $checkouts = PaymentGatewayCheckout::with('user')->findMany($ids['checkout'] ?? [])->keyBy('id');
 
-            $wallet->balance_before = round($balanceBefore, 2);
-            $wallet->balance_after = round($balanceBefore + $wallet->credit, 2);
+        return $deposits->through(function ($row) use ($wallets, $checkouts) {
+            $deposit = $row->source === 'wallet' ? $wallets[$row->id] : $checkouts[$row->id];
 
-            return $wallet;
+            $before = (float) Wallet::where('user_id', $deposit->user_id)
+                ->when($row->source === 'wallet',
+                    fn ($query) => $query->where('id', '<', $deposit->id),
+                    fn ($query) => $query->where('created_at', '<=', $deposit->created_at))
+                ->sum('balance');
+
+            $deposit->balance_before = round($before, 2);
+            // an unpaid top-up adds nothing
+            $deposit->balance_after = round($before + ($deposit->credit ?? 0), 2);
+            $deposit->deposit_status = $row->source === 'wallet' ? 'completed'
+                : ($this->isRejectedTopUp($deposit) ? 'rejected' : 'processing');
+
+            return $deposit;
         });
+    }
 
-        return $deposits;
+    /** Refused by the bank, given up, or never paid (Tap is asked again for 3 days only). */
+    private function rejectedTopUp($query)
+    {
+        return $query->whereIn(DB::raw("UPPER(COALESCE(gateway_status, ''))"), TapService::FAILED_CHARGE_STATUSES)
+            ->orWhere('created_at', '<', now()->subDays(3));
+    }
+
+    private function isRejectedTopUp(PaymentGatewayCheckout $checkout): bool
+    {
+        return TapService::isFailedStatus($checkout->gateway_status) || $checkout->created_at->lt(now()->subDays(3));
     }
 
     /**

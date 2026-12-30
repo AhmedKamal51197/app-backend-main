@@ -99,7 +99,7 @@ class WalletService
         return [
             'summary' => [
                 'pendingBalance' => $user->pendingBalance(),
-                'active_orders' => $user->paymentGatewayCheckouts()->count(),
+                'active_orders' => $user->activeOrdersCount(),
                 'earnings' => $user->walletBalance()
             ]
         ];

@@ -183,6 +183,25 @@ class Project extends Model
     }
 
     /**
+     * unpaid | paid | refunded: did the client pay the hired freelancer's price?
+     */
+    public function paymentStatus(): string
+    {
+        // nobody chosen yet = nothing paid (most projects in lists: no query)
+        if (!$this->selected_proposal_id) {
+            return 'unpaid';
+        }
+
+        $status = $this->orders()->latest('id')->value('status');
+
+        return match ($status) {
+            null => 'unpaid',
+            \App\Enums\OrderStatusEnum::REFUNDED->value => 'refunded',
+            default => 'paid',
+        };
+    }
+
+    /**
      * The uuid of the project's order when the viewer is its client or freelancer.
      */
     public function orderIdFor(?User $viewer): ?string
