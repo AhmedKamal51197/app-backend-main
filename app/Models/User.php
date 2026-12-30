@@ -330,7 +330,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         // both sides at once would mix what they paid with what they will earn
         if (($role ?? $this->activeRole()) === 'provider') {
-            $commission = (float) CommissionSetting::where('key', 'provider')->value('value');
+            $commission = CommissionSetting::rate('provider');
 
             return round($this->providerOrders()->whereIn('status', self::HELD_ORDER_STATUSES)->sum('price') * (1 - $commission), 2);
         }

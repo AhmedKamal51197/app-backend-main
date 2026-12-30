@@ -114,6 +114,17 @@ class ServiceCountersAndChatsTest extends TestCase
             ->assertJsonPath('data.chats', [])->assertJsonPath('analytics.orders_count', 0);
     }
 
+    public function test_a_rate_stored_as_a_percentage_is_read_as_one(): void
+    {
+        // as on the live server: 2 means 2%, written before rates were saved as fractions
+        DB::table('commission_settings')->where('key', 'provider')->update(['value' => 2]);
+        $this->order(ServicePackage::query()->where('service_id', $this->service->id)->firstOrFail(), $this->client, 'in_progress');
+
+        $this->assertEquals(98, $this->freelancer->pendingBalance('provider'));
+        Passport::actingAs($this->admin);
+        $this->assertEquals(98, $this->getJson('/admin/v1/services/'.$this->service->uuid)->assertOk()->json('analytics.user_profit'));
+    }
+
     public function test_the_service_page_returns_its_chats(): void
     {
         $chat = $this->chat(['type' => 'service', 'service_uuid' => $this->service->uuid, 'user_uuid' => $this->freelancer->uuid], 'Can you start today?');

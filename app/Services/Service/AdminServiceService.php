@@ -261,7 +261,7 @@ class AdminServiceService
 
         // What the freelancer earns: the price without their commission (the client pays theirs on top).
         // Before the release the commission is not taken yet, so today's rate is used.
-        $rate = (float) CommissionSetting::where('key', 'provider')->value('value');
+        $rate = CommissionSetting::rate('provider');
         $userProfit = $orders->sum(fn (Order $order) => $order->price
             - ((float) $order->provider_commissions ?: $order->price * $rate));
 
