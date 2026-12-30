@@ -51,7 +51,7 @@ class ProviderController extends BaseApiController
             // Hidden works stay off the public profile (the owner still sees them).
             'portfolios' => function ($query) use ($user) {
                 if ((int) auth('api')->id() !== (int) $user->id) {
-                    $query->where('hidden', false);
+                    $query->visible();
                 }
             },
             'portfolios.attachments', 'portfolios.duration', 'portfolios.industry',
@@ -69,6 +69,7 @@ class ProviderController extends BaseApiController
                 $query->where('is_approved', true)
                     ->where('is_enabled', true)
                     ->where('hidden', false)
+                    ->ownerNotBanned()
                     ->where('custom_offer', false);
             },
             'services.attachments', 'services.packages',

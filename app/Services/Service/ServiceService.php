@@ -51,6 +51,7 @@ class ServiceService
         } else {
             $query->where('is_enabled', true)
                   ->where('hidden', false)
+                  ->ownerNotBanned()
                   ->where('custom_offer', false)
                   ->where('is_approved', true);
         }
@@ -122,6 +123,7 @@ class ServiceService
         })
             ->where('is_enabled', true)
             ->where('hidden', false)
+            ->ownerNotBanned()
             ->where('custom_offer', false)
             ->where('is_approved', true);
 

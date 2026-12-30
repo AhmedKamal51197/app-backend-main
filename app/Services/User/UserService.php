@@ -183,6 +183,7 @@ class UserService
             ->where('is_enabled', '=', true)
             ->with(['attachments', 'packages', 'category', 'subCategory'])
             ->where('hidden', '=', false)
+            ->ownerNotBanned()
             ->where('custom_offer', '=', false)
             ->with(['user', 'user.avatar', 'user.roles'])
             ->where('type', '=', ServiceTypeEnum::ONE_TIME->value)
@@ -207,6 +208,7 @@ class UserService
                     });
             })
             ->where('hidden', '=', false)
+            ->ownerNotBanned()
             ->where('type', '=', ServiceTypeEnum::PART_TIME->value)
             ->paginate($perPage);
 

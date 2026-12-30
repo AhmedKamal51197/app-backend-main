@@ -54,6 +54,26 @@ class NotificationCatalog
         ],
 
         // ---- Services (freelancer) ----
+        'service_hidden' => [
+            'role' => 'freelancer', 'reference' => Ref::SERVICE,
+            'ar' => ['تم إخفاء خدمتك', 'أخفت الإدارة خدمة «:service»، ولم تعد ظاهرة للعملاء.'],
+            'en' => ['Your service was hidden', 'The admin hid your service ":service". Clients no longer see it.'],
+        ],
+        'portfolio_approved' => [
+            'role' => 'freelancer', 'reference' => Ref::SYSTEM,
+            'ar' => ['تمت الموافقة على عملك', 'تمت الموافقة على العمل «:portfolio» وأصبح ظاهرًا للجميع.'],
+            'en' => ['Your work has been approved', 'Your work ":portfolio" is now visible to everyone.'],
+        ],
+        'portfolio_rejected' => [
+            'role' => 'freelancer', 'reference' => Ref::SYSTEM,
+            'ar' => ['لم تتم الموافقة على عملك', 'لم تتم الموافقة على العمل «:portfolio». يمكنك تعديله وسيُراجع مرة أخرى.'],
+            'en' => ['Your work was not approved', 'Your work ":portfolio" was not approved. Edit it and it will be reviewed again.'],
+        ],
+        'portfolio_hidden' => [
+            'role' => 'freelancer', 'reference' => Ref::SYSTEM,
+            'ar' => ['تم إخفاء عملك', 'أخفت الإدارة العمل «:portfolio»، ولم يعد ظاهرًا للآخرين.'],
+            'en' => ['Your work was hidden', 'The admin hid your work ":portfolio". Others no longer see it.'],
+        ],
         'service_approved' => [
             'role' => 'freelancer', 'reference' => Ref::SERVICE,
             'ar' => ['تمت الموافقة على خدمتك', 'تمت الموافقة على خدمة «:service» وأصبحت ظاهرة للعملاء.'],
@@ -235,6 +255,16 @@ class NotificationCatalog
         ],
 
         // ---- Account ----
+        'user_banned' => [
+            'role' => 'both', 'reference' => Ref::SYSTEM,
+            'ar' => ['تم حظر حسابك', 'حظرت الإدارة حسابك، المدة: :duration. تبقى محفظتك وطلباتك النشطة متاحة لك.'],
+            'en' => ['Your account is banned', 'The admin banned your account. Duration: :duration. Your wallet and active orders stay available.'],
+        ],
+        'user_unbanned' => [
+            'role' => 'both', 'reference' => Ref::SYSTEM,
+            'ar' => ['تم رفع الحظر عن حسابك', 'يمكنك الآن استخدام حسابك بشكل كامل.'],
+            'en' => ['Your account is no longer banned', 'You can use your whole account again.'],
+        ],
         'kyc_approved' => [
             'role' => 'both', 'reference' => Ref::KYC,
             'ar' => ['تم توثيق حسابك', 'تمت الموافقة على طلب توثيق هويتك، وأصبح حسابك موثّقًا.'],

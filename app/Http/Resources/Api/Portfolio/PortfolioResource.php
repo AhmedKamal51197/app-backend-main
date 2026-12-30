@@ -28,6 +28,13 @@ class PortfolioResource extends JsonResource
             'title' => $this->title,
             'description' => $this->description,
             'hidden' => $this->hidden,
+            // under_review | approved | rejected
+            'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),
+            // the owner and the dashboard: who hid it, why, and the review
+            $this->mergeWhen($request->is('admin/*') || ($request->user() && (int) $request->user()->id === (int) $this->user_id), fn () => $this->resource->visibilityInfo() + [
+                'rejection_reason' => $this->is_approved ? null : $this->rejection_reason,
+                'rejected_at_iso' => $this->is_approved ? null : $this->rejected_at?->toIso8601String(),
+            ]),
             'is_favorite' => $this->isFavorite(),
             'is_owner' => (bool) $request->user() && (int) $request->user()->id === (int) $this->user_id,
             'favorites_count' => $this->favorites_count ?? $this->favorites()->count(),

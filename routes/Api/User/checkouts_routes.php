@@ -13,11 +13,11 @@ Route::get('checkouts/payment-methods', [MyFatoorahPaymentMethodsController::cla
     ->middleware(['auth.optional', 'throttle:60,1,checkout-preview']);
 
 Route::prefix('checkouts')->middleware('auth:api')->group(callback: function () {
-    Route::post('/service', [ServiceCheckoutController::class, 'checkout']);
+    Route::post('/service', [ServiceCheckoutController::class, 'checkout'])->middleware('not-banned');
     Route::post('/service/preview', [ServiceCheckoutController::class, 'preview']);
-    Route::post('/order', [OrderCheckoutController::class, 'checkout']);
+    Route::post('/order', [OrderCheckoutController::class, 'checkout'])->middleware('not-banned');
     Route::post('/order/preview', [OrderCheckoutController::class, 'preview']);
-    Route::post('/project', [ProjectCheckoutController::class, 'checkout']);
+    Route::post('/project', [ProjectCheckoutController::class, 'checkout'])->middleware('not-banned');
     Route::post('/project/preview', [ProjectCheckoutController::class, 'preview']);
     Route::get('/{reference}/status', [CheckoutStatusController::class, 'show'])
         ->middleware('throttle:30,1,checkout-status')

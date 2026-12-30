@@ -42,6 +42,8 @@ class UsersResource extends JsonResource
             'email' => $this->email,
             'mobile' => $this->mobile,
             'active' => $this->active,
+            // null = not banned
+            'ban' => $this->resource->banInfo(),
             // Set when the user deleted the account (personal data wiped 30 days later).
             'account_deleted_at' => $this->account_deleted_at?->toIso8601String(),
             'deletion_reason' => $this->deletion_reason,

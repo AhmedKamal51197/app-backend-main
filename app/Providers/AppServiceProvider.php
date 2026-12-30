@@ -42,7 +42,7 @@ class AppServiceProvider extends ServiceProvider
 
         Order::observe(OrderObserver::class);
 
-        foreach ([Project::class, Service::class, Order::class, RefundRequest::class, PaymentRequest::class, Report::class, Kyc::class, Skill::class] as $model) {
+        foreach ([Project::class, Service::class, Order::class, RefundRequest::class, PaymentRequest::class, Report::class, Kyc::class, Skill::class, \App\Models\Portfolio::class] as $model) {
             $model::observe(DashboardNotificationObserver::class);
         }
     }

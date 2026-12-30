@@ -28,6 +28,10 @@ class FavoriteServiceService
     {
         $partTime = Service::query()
             ->with(['attachments', 'category', 'packages', 'user'])
+            // what a client can't open any more is not listed
+            ->where('hidden', false)
+            ->where('is_approved', true)
+            ->ownerNotBanned()
             ->whereHas('favorites', function ($query) use ($user) {
                 $query->where('user_id', $user->getAttribute('id'));
             })->where('type', '=', ServiceTypeEnum::PART_TIME->value)
@@ -36,6 +40,10 @@ class FavoriteServiceService
 
         $oneTime = Service::query()
             ->with(['attachments', 'category', 'packages', 'user'])
+            // what a client can't open any more is not listed
+            ->where('hidden', false)
+            ->where('is_approved', true)
+            ->ownerNotBanned()
             ->whereHas('favorites', function ($query) use ($user) {
                 $query->where('user_id', $user->getAttribute('id'));
             })

@@ -45,6 +45,11 @@ class ServiceResource extends JsonResource
             // The viewer's own service: hide the favourite heart, show edit instead.
             'is_owner' => (bool) $request->user() && (int) $request->user()->id === (int) $this->user_id,
             'is_approved' => $this->is_approved,
+            'hidden' => $this->hidden,
+            // the owner only: who hid it (admin | provider), why, new or edited, and is it bought now (= can't be edited)
+            $this->mergeWhen($request->user() && (int) $request->user()->id === (int) $this->user_id, fn () => $this->resource->visibilityInfo() + [
+                'has_active_orders' => $this->resource->hasActiveOrders(),
+            ]),
             // under_review | approved | rejected (rejected = an admin rejected it, see rejection_reason)
             'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),
             'rejection_reason' => $this->is_approved ? null : $this->rejection_reason,

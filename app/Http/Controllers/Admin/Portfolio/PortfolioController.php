@@ -31,7 +31,8 @@ class PortfolioController extends BaseAdminController
             $request->input('limit', Setting::PAGE_RESULT_LIMIT),
             $request->input('page', Setting::PAGE),
             $request->input('hidden', ''),
-            $request->input('order_by', 'latest')
+            $request->input('order_by', 'latest'),
+            (string) $request->input('review_status', '')
         );
 
         return $this->jsonSuccess(PortfolioResource::collection($portfolios));
@@ -51,11 +52,30 @@ class PortfolioController extends BaseAdminController
     /**
      * Toggle portfolio hidden status
      */
-    public function toggleHidden(Portfolio $portfolio): JsonResponse
+    public function toggleHidden(Request $request, Portfolio $portfolio): JsonResponse
     {
-        $portfolio = $this->adminPortfolioService->toggleHidden($portfolio);
+        $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+        $portfolio = $this->adminPortfolioService->toggleHidden($portfolio, $request->input('reason'));
 
         return $this->jsonSuccess(PortfolioResource::make($portfolio), __('Portfolio status toggled successfully'));
+    }
+
+    /**
+     * Approve a work waiting for review
+     */
+    public function approve(Portfolio $portfolio): JsonResponse
+    {
+        return $this->jsonSuccess(PortfolioResource::make($this->adminPortfolioService->approve($portfolio)), __('Portfolio approved successfully'));
+    }
+
+    /**
+     * Reject a work (optional reason shown to the freelancer)
+     */
+    public function reject(Request $request, Portfolio $portfolio): JsonResponse
+    {
+        $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+
+        return $this->jsonSuccess(PortfolioResource::make($this->adminPortfolioService->reject($portfolio, $request->input('reason'))), __('Portfolio rejected successfully'));
     }
 
     /**

@@ -44,6 +44,8 @@ class UserResource extends JsonResource
             'country_id' => $this->country?->uuid,
             'kyc_verified' => $this->isKycVerified(),
             'is_active' => true,
+            // my own account only (null = not banned)
+            'ban' => $this->when($request->user() && (int) $request->user()->id === (int) $this->id, fn () => $this->resource->banInfo()),
             'status' => $this->status,
             'has_bank_account' => $this->hasBankAccount(),
             'has_category' => $this->hasCategory(),

@@ -16,9 +16,10 @@ Route::get('services/{service}', [ServiceController::class, 'show'])
 Route::prefix('services')->middleware('auth:api')->group(callback: function () {
     Route::get('/', [ServiceController::class, 'index']); 
     Route::get('/my-services', [ServiceController::class, 'indexUserServices']);
-    Route::post('/add', [ServiceController::class, 'store']);
+    Route::post('/add', [ServiceController::class, 'store'])->middleware('not-banned');
     Route::prefix('{service}')->group(function () {
         Route::post('/edit', [ServiceController::class, 'edit']);
+        Route::post('/toggle-hidden', [ServiceController::class, 'toggleHidden']);
         Route::delete('delete', [ServiceController::class, 'delete']);
         Route::prefix('attachments')->group(callback: function () {
             Route::post('/add', [ServiceController::class, 'addAttachment']);

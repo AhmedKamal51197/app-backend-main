@@ -29,7 +29,7 @@ class UsersService
      *
      * @return array
      */
-    public function index(string $search, int $perPage, int $page, string $role, string $active, string $order_by): array
+    public function index(string $search, int $perPage, int $page, string $role, string $active, string $order_by, string $banned = ''): array
     {
         $query = User::query()->with(['country', 'avatar', 'roles'])->withCount(['projects', 'services']);
 
@@ -55,6 +55,10 @@ class UsersService
 
         if ($active !== '') {
             $query->where('active', (bool) $active);
+        }
+
+        if ($banned !== '') {
+            $query->banned((bool) $banned);
         }
 
         $query->orderBy('created_at', $order_by === 'oldest' ? 'asc' : 'desc');
@@ -113,6 +117,7 @@ class UsersService
 
         return [
             'all_users' => User::count(),
+            'banned' => User::query()->banned()->count(),
             'providers' => User::whereHas('roles', fn($q) => $q->where('name', 'provider'))->count(),
             'seekers' => User::whereHas('roles', fn($q) => $q->where('name', 'seeker'))->count(),
             // counted in providers and in seekers too

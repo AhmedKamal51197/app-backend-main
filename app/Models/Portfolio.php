@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\HasUuid;
+use App\Traits\HidesContent;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +18,7 @@ class Portfolio extends Model
 {
     use HasFactory;
     use HasUuid;
+    use HidesContent;
     use SoftDeletes;
 
     protected $guarded = ['id'];
@@ -28,7 +30,24 @@ class Portfolio extends Model
      */
     protected $casts = [
         'hidden' => 'boolean',
+        'is_approved' => 'boolean',
+        'first_approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
     ];
+
+    /** Works everyone can see. */
+    public function scopeVisible($query)
+    {
+        return $query->where('hidden', false)->where('is_approved', true);
+    }
+
+    /** Changed by its owner: reviewed again (when works are reviewed, or after a rejection). */
+    public function sendToReview(): void
+    {
+        if (config('moawen.review_portfolios') || $this->rejected_at) {
+            $this->update(['is_approved' => false, 'rejected_at' => null, 'rejection_reason' => null]);
+        }
+    }
 
     /**
      * Get the user associated with the portfolio.

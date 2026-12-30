@@ -102,8 +102,8 @@ class ServiceController extends BaseApiController
      */
     public function show(Service $service): JsonResponse
     {
-        // Waiting for review or rejected: only its owner opens it (the edit form needs it).
-        if (!$service->is_approved && (int) $service->user_id !== (int) auth()->id()) {
+        // Hidden, waiting for review or rejected: only its owner opens it, and the clients who bought it.
+        if (!$service->isPurchasable() && !$this->canStillOpen($service)) {
             abort(404);
         }
 
@@ -146,6 +146,7 @@ class ServiceController extends BaseApiController
     public function editPackage(Service $service, ServicePackage $package, EditServicePackageRequest $request): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         // Verify the package belongs to this service
         if ($package->service_id !== $service->id) {
@@ -153,6 +154,7 @@ class ServiceController extends BaseApiController
         }
 
         $service = $this->service->editServicePackage($service, $package, $request->validated());
+        $service->sendToReview();
 
         return $this->jsonSuccess(
             ServiceResource::make($service),
@@ -166,9 +168,10 @@ class ServiceController extends BaseApiController
     public function addPackage(Service $service, AddServicePackageRequest $request): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         return $this->jsonSuccess(
-            ServiceResource::make($this->service->addServicePackage($service, $request->validated())),
+            ServiceResource::make(tap($this->service->addServicePackage($service, $request->validated()), fn (Service $service) => $service->sendToReview())),
             __('Service package added successfully')
         );
     }
@@ -179,13 +182,14 @@ class ServiceController extends BaseApiController
     public function deletePackage(Service $service, ServicePackage $package): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         if ((int) $package->service_id !== (int) $service->id) {
             return $this->jsonError(__('Package does not belong to this service'), 403);
         }
 
         return $this->jsonSuccess(
-            ServiceResource::make($this->service->deleteServicePackage($service, $package)),
+            ServiceResource::make(tap($this->service->deleteServicePackage($service, $package), fn (Service $service) => $service->sendToReview())),
             __('Service package deleted successfully')
         );
     }
@@ -203,6 +207,7 @@ class ServiceController extends BaseApiController
     public function edit(Service $service, EditServiceRequest $request): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         $service = $this->service->edit($service, $request->validated());
 
@@ -224,6 +229,7 @@ class ServiceController extends BaseApiController
     public function delete(Service $service): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         $this->service->delete($service);
 
@@ -243,8 +249,10 @@ class ServiceController extends BaseApiController
     public function addAttachment(Service $service, AddAttachmentRequest $request): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         $service = $this->service->addAttachment(request()->user(), $service, $request->validated());
+        $service->sendToReview();
 
         return $this->jsonSuccess(
             ServiceResource::make($service),
@@ -265,8 +273,10 @@ class ServiceController extends BaseApiController
     public function deleteAttachment(Service $service, Attachment $attachment): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         $service = $this->service->deleteAttachment($service, $attachment);
+        $service->sendToReview();
 
         return $this->jsonSuccess(
             ServiceResource::make($service),
@@ -287,6 +297,7 @@ class ServiceController extends BaseApiController
     public function addSkills(Service $service, ManageSkillsRequest $request): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         $service = $this->service->storeServiceSkills(
             $service,
@@ -294,6 +305,7 @@ class ServiceController extends BaseApiController
             $request->validated()['new_skills'] ?? [],
             $request->user()
         );
+        $service->sendToReview();
 
         return $this->jsonSuccess(
             ServiceResource::make($service),
@@ -314,12 +326,46 @@ class ServiceController extends BaseApiController
     public function removeSkills(Service $service, ManageSkillsRequest $request): JsonResponse
     {
         $this->authorize('own', $service);
+        $this->assertNotActive($service);
 
         $service = $this->service->removeServiceSkills($service, $request->validated()['skill_ids'] ?? []);
+        $service->sendToReview();
 
         return $this->jsonSuccess(
             ServiceResource::make($service),
             __('Skills removed successfully')
         );
+    }
+
+    /**
+     * Show the service to clients again, or hide it for a while (the owner)
+     */
+    public function toggleHidden(Service $service): JsonResponse
+    {
+        $this->authorize('own', $service);
+
+        return $this->jsonSuccess(
+            ServiceResource::make($service->toggleHiddenBy('provider')),
+            $service->hidden ? __('Your service is hidden now') : __('Your service is visible now')
+        );
+    }
+
+    /** Bought and not finished: the client must get what they paid for. */
+    private function assertNotActive(Service $service): void
+    {
+        if ($service->hasActiveOrders()) {
+            throw new Exception(__('This service has an active order, you can change it when the order ends'));
+        }
+    }
+
+    private function canStillOpen(Service $service): bool
+    {
+        $viewerId = (int) auth('api')->id();
+
+        return $viewerId && ((int) $service->user_id === $viewerId || \App\Models\Order::query()
+            ->where('seeker_id', $viewerId)
+            ->where('orderable_type', ServicePackage::class)
+            ->whereIn('orderable_id', ServicePackage::withTrashed()->where('service_id', $service->id)->select('id'))
+            ->exists());
     }
 }

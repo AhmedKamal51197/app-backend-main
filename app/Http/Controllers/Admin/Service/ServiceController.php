@@ -102,7 +102,7 @@ class ServiceController extends BaseAdminController
         $approving = !$service->is_approved;
 
         $service->update($approving
-            ? ['is_approved' => true, 'rejected_at' => null, 'rejection_reason' => null]
+            ? ['is_approved' => true, 'first_approved_at' => $service->first_approved_at ?? now(), 'rejected_at' => null, 'rejection_reason' => null]
             : ['is_approved' => false]);
 
         if ($approving && !$service->custom_offer) {
@@ -149,9 +149,17 @@ class ServiceController extends BaseAdminController
      *
      * @return JsonResponse
      */
-    public function toggleHidden(Service $service): JsonResponse
+    public function toggleHidden(Request $request, Service $service): JsonResponse
     {
-        $service->update(['hidden' => !$service->hidden]);
+        $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+        $service->toggleHiddenBy('admin', $request->input('reason'));
+
+        if ($service->hidden && !$service->custom_offer) {
+            UserNotifier::send($service->user, 'service_hidden',
+                ['service' => $service->title, 'reason' => $service->hidden_reason],
+                ['service_id' => $service->uuid],
+                'service_hidden:' . $service->uuid . ':' . now()->timestamp);
+        }
 
         return $this->jsonSuccess(ServiceResource::make($service));
     }

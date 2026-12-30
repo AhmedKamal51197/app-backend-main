@@ -11,6 +11,6 @@ Route::prefix('chats')->middleware('auth:api')->group(callback: function () {
     Route::prefix('{chat}')->group(function () {
         Route::get('/', [ChatController::class, 'show']);
         Route::post('/messages', [MessageController::class, 'store']);
-        Route::post('/offer', [OfferController::class, 'store']);
+        Route::post('/offer', [OfferController::class, 'store'])->middleware('not-banned');
     });
 });

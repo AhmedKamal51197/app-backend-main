@@ -39,6 +39,7 @@ class HomeService
                     });
             })
             ->where('hidden', '=', false)
+            ->ownerNotBanned()
             ->where('is_enabled', '=', true)
             // private custom offers are not public services
             ->where('custom_offer', '=', false)
@@ -69,6 +70,7 @@ class HomeService
                     });
             })
             ->where('hidden', '=', false)
+            ->ownerNotBanned()
             ->where('is_approved', '=', true)
             ->where('custom_offer', '=', false)
             ->orderByDesc('created_at')
@@ -116,7 +118,7 @@ class HomeService
     public function portfolios(array $filters, int $perPage = Setting::PAGE_RESULT_LIMIT): LengthAwarePaginator
     {
         $query = Portfolio::query()
-            ->where('hidden', false)
+            ->visible()
             ->whereHas('attachments')
             ->whereHas('user', function ($query) {
                 $query->whereNull('account_deleted_at')

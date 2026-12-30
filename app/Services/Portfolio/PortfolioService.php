@@ -40,7 +40,7 @@ class PortfolioService
             ->with(['category', 'subCategory', 'attachments', 'skills', 'skills.skill']);
 
         if (!$includeHidden) {
-            $query->where('hidden', false);
+            $query->visible();
         }
 
         return $query->orderByDesc('created_at')
@@ -59,7 +59,7 @@ class PortfolioService
      */
     public function show(Portfolio $portfolio, ?User $user): Portfolio
     {
-        if ($portfolio->hidden && $portfolio->user_id !== $user?->id) {
+        if (($portfolio->hidden || !$portfolio->is_approved) && (int) $portfolio->user_id !== (int) $user?->id) {
             throw new Exception(__('Portfolio is not available'));
         }
 
@@ -86,6 +86,9 @@ class PortfolioService
                 'title' => $data['title'],
                 'description' => $data['description'],
                 'hidden' => $data['hidden'] ?? false,
+                'hidden_by' => !empty($data['hidden']) ? 'provider' : null,
+                'is_approved' => !config('moawen.review_portfolios'),
+                'first_approved_at' => config('moawen.review_portfolios') ? null : now(),
                 'category_id' => Category::where('uuid', $data['category_id'])->value('id'),
                 'sub_category_id' => SubCategory::where('uuid', $data['sub_category_id'])->value('id'),
             ]);
@@ -131,13 +134,21 @@ class PortfolioService
                 $data['sub_category_id'] = SubCategory::where('uuid', $data['sub_category_id'])->value('id');
             }
 
+            if (isset($data['hidden']) && (bool) $data['hidden'] !== $portfolio->hidden) {
+                $portfolio->toggleHiddenBy('provider');
+            }
+
             $portfolio->update([
                 'title' => $data['title'] ?? $portfolio->title,
                 'description' => $data['description'] ?? $portfolio->description,
-                'hidden' => $data['hidden'] ?? $portfolio->hidden,
                 'category_id' => $data['category_id'] ?? $portfolio->category_id,
                 'sub_category_id' => $data['sub_category_id'] ?? $portfolio->sub_category_id,
             ]);
+
+            // only shown / hidden = nothing new to review
+            if (array_diff(array_keys($data), ['hidden'])) {
+                $portfolio->sendToReview();
+            }
 
             if (!empty($data['skill_ids'])) {
                 $this->storePortfolioSkills($portfolio, $data['skill_ids']);
@@ -183,6 +194,7 @@ class PortfolioService
             }
 
             $portfolioAttachment->delete();
+            $portfolio->sendToReview();
 
             $portfolio->load(['attachments', 'category', 'subCategory', 'skills']);
 
@@ -214,6 +226,7 @@ class PortfolioService
         DB::beginTransaction();
         try {
             StoreAttachmentAction::store($portfolio, $data['attachment'], 'attachments', false);
+            $portfolio->sendToReview();
 
             $portfolio->load(['attachments', 'category', 'subCategory', 'skills']);
 
@@ -364,9 +377,7 @@ class PortfolioService
      */
     public function toggleHidden(Portfolio $portfolio): Portfolio
     {
-        $portfolio->update([
-            'hidden' => !$portfolio->hidden
-        ]);
+        $portfolio->toggleHiddenBy('provider');
 
         return $portfolio->load(['user', 'category', 'subCategory', 'attachments', 'skills', 'skills.skill']);
     }
@@ -386,7 +397,7 @@ class PortfolioService
             ->whereHas('favorites', function ($query) use ($user) {
                 $query->where('user_id', $user->id);
             })
-            ->where('hidden', false)
+            ->visible()
             ->withCount('favorites')
             ->with(['user', 'category', 'subCategory', 'attachments', 'skills', 'skills.skill'])
             ->orderByDesc('created_at')

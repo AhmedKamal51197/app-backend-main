@@ -114,6 +114,10 @@ class ProjectCheckoutController extends BaseApiController
             return __('This project has already been paid or closed');
         }
 
+        if ($proposal->user?->isBanned()) {
+            return __('This freelancer is not available now');
+        }
+
         return null;
     }
 }

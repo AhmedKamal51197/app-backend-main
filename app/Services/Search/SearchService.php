@@ -32,6 +32,7 @@ class SearchService
             ->with(['attachments', 'category', 'skills', 'skills.skill', 'user', 'subCategory', 'packages'])
             ->where('type', '=', ServiceTypeEnum::ONE_TIME->value)
             ->where('hidden', '=', false)
+            ->ownerNotBanned()
             ->where('is_approved', '=', true)
             ->orderByDesc('created_at');
 
@@ -45,6 +46,7 @@ class SearchService
             ->with(['attachments', 'category', 'skills', 'skills.skill', 'user', 'subCategory', 'packages'])
             ->where('type', '=', ServiceTypeEnum::PART_TIME->value)
             ->where('hidden', '=', false)
+            ->ownerNotBanned()
             ->where('is_approved', '=', true)
             ->orderByDesc('created_at');
 
@@ -131,6 +133,7 @@ class SearchService
             ->with(['user', 'packages', 'attachments'])
             ->where('type', $type)
         ->where('hidden', '=', false)
+        ->ownerNotBanned()
         ->where('is_approved', '=', true);
 
         if (!is_null($categoryId)) {

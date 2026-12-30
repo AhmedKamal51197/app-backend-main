@@ -90,7 +90,7 @@ class OrderService
                 'orderable',
                 [ServicePackage::class],
                 function ($query) {
-                    $query->whereHas('service', function ($q) {
+                    $query->withTrashed()->whereHas('service', function ($q) {
                         $q->where('type', ServiceTypeEnum::PART_TIME->value);
                     });
                 }
@@ -105,7 +105,7 @@ class OrderService
                 'orderable',
                 [ServicePackage::class],
                 function ($query) {
-                    $query->whereHas('service', function ($q) {
+                    $query->withTrashed()->whereHas('service', function ($q) {
                         $q->where('type', ServiceTypeEnum::ONE_TIME->value);
                     });
                 }

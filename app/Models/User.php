@@ -89,6 +89,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'email_verification_otp_sent_at' => 'datetime',
         'fcm_token' => 'string',
         'account_deleted_at' => 'datetime',
+        'banned_at' => 'datetime',
+        'ban_expires_at' => 'datetime',
         'personal_data_purged_at' => 'datetime',
     ];
 
@@ -98,6 +100,30 @@ class User extends Authenticatable implements MustVerifyEmail
      * @var array
      */
     protected $appends = ['profile_photo_url',];
+
+    /** Banned now? A ban ends by itself on its last day. */
+    public function isBanned(): bool
+    {
+        return $this->banned_at !== null && ($this->ban_expires_at === null || $this->ban_expires_at->isFuture());
+    }
+
+    /** Null = not banned. expires_at_iso null = permanent. */
+    public function banInfo(): ?array
+    {
+        return $this->isBanned() ? [
+            'duration' => $this->ban_duration,
+            'banned_at_iso' => $this->banned_at->toIso8601String(),
+            'expires_at_iso' => $this->ban_expires_at?->toIso8601String(),
+        ] : null;
+    }
+
+    public function scopeBanned($query, bool $banned = true)
+    {
+        $active = fn ($q) => $q->whereNotNull('users.banned_at')
+            ->where(fn ($q) => $q->whereNull('users.ban_expires_at')->orWhere('users.ban_expires_at', '>', now()));
+
+        return $banned ? $query->where($active) : $query->whereNot($active);
+    }
 
     /**
      * Define the relation with Country model
@@ -435,6 +461,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function publishedServices(): HasMany
     {
         return $this->hasMany(Service::class)
+            ->ownerNotBanned()
             ->where('hidden', false)
             ->where('is_enabled', true)
             ->where('custom_offer', false)

@@ -279,6 +279,9 @@ class ProjectService
         // until the payment is captured (see hireAfterPayment); until then the client
         // can still pick another proposal.
         $this->assertCanChooseProposal($project, $proposal);
+        if ($proposal->user?->isBanned()) {
+            throw new Exception(__('This freelancer is not available now'));
+        }
 
         DB::beginTransaction();
         try {

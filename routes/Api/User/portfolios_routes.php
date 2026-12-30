@@ -13,7 +13,7 @@ Route::prefix('portfolios')->middleware('auth:api')->group(callback: function ()
     Route::get('/', [PortfolioController::class, 'index']);
     Route::get('/info', [PortfolioController::class, 'info']);
     Route::get('/favorites', [PortfolioController::class, 'favorites']);
-    Route::post('/add', [PortfolioController::class, 'store']);
+    Route::post('/add', [PortfolioController::class, 'store'])->middleware('not-banned');
     Route::prefix('{portfolio}')->group(function () {
         Route::post('/edit', [PortfolioController::class, 'edit']);
         Route::delete('delete', [PortfolioController::class, 'delete']);

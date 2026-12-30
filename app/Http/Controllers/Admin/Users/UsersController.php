@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Admin\Users;
 use App\Http\Controllers\Admin\BaseAdminController;
 use App\Http\Resources\Admin\Users\UsersResource;
 use App\Models\Setting;
+use App\Enums\BanDurationEnum;
+use App\Http\Requests\Admin\Users\BanUserRequest;
 use App\Models\User;
+use App\Services\Users\BanService;
 use App\Services\Users\UsersService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,6 +43,7 @@ class UsersController extends BaseAdminController
             $request->input('role', ''),
             $request->input('active', ''),
             $request->input('order_by', ''),
+            (string) $request->input('banned', ''),
         );
 
         return $this->jsonSuccess([
@@ -125,6 +129,24 @@ class UsersController extends BaseAdminController
         $user = $this->service->toggleActive($user);
 
         return $this->jsonSuccess(UsersResource::make($user), __('User status updated'));
+    }
+
+    /**
+     * Ban a user for a while (or for good)
+     */
+    public function ban(BanUserRequest $request, User $user, BanService $bans): JsonResponse
+    {
+        $user = $bans->ban($user, BanDurationEnum::from($request->validated()['duration']));
+
+        return $this->jsonSuccess(UsersResource::make($user), __('User banned'));
+    }
+
+    /**
+     * End the ban now
+     */
+    public function unban(User $user, BanService $bans): JsonResponse
+    {
+        return $this->jsonSuccess(UsersResource::make($bans->unban($user)), __('User unbanned'));
     }
 
     /**

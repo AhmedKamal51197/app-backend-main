@@ -111,6 +111,7 @@ class Kernel extends HttpKernel
         'verify-bop-signature' => VerifyBopSignature::class,
         'verified-mobile' => UserVerifyMobile::class,
         'active'=> ActiveMiddleware::class,
+        'not-banned' => \App\Http\Middleware\NotBannedMiddleware::class,
         'permission' => CheckPermissions::class,
         'public.content' => PublicContent::class,
         'auth.optional' => OptionalApiAuth::class,

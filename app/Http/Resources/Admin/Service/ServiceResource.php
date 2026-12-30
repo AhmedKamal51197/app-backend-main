@@ -33,6 +33,9 @@ class ServiceResource extends JsonResource
             'type' => $this->type,
             'is_enabled' => $this->is_enabled,
             'hidden' => $this->hidden,
+            // hidden_by: admin | provider; review_type: new | update (null = nothing to review)
+            $this->merge(fn () => $this->resource->visibilityInfo()),
+            'has_active_orders' => $this->resource->hasActiveOrders(),
             'is_approved' => $this->is_approved,
             // under_review | approved | rejected (rejected = an admin rejected it, see rejection_reason)
             'review_status' => $this->is_approved ? 'approved' : ($this->rejected_at ? 'rejected' : 'under_review'),

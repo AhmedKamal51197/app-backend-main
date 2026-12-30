@@ -87,7 +87,7 @@ class ServiceCheckoutController extends BaseApiController
     {
         $service = $package->service;
 
-        if (!$service || !$service->is_approved) {
+        if (!$service || !$service->isPurchasable()) {
             return __('This service is not available');
         }
 

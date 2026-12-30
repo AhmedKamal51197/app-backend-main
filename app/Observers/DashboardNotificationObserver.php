@@ -49,6 +49,10 @@ class DashboardNotificationObserver
                 'خدمة جديدة بانتظار المراجعة',
                 'أضاف ' . $this->userName($model->user) . ' خدمة «' . $model->title . '» وتحتاج إلى اعتماد.'
             ),
+            $model instanceof \App\Models\Portfolio => $model->is_approved ? null : $this->notify(
+                'عمل جديد بانتظار المراجعة',
+                'أضاف ' . $this->userName($model->user) . ' العمل «' . $model->title . '» ويحتاج إلى اعتماد.'
+            ),
             $model instanceof Order => $this->notify(
                 'طلب جديد',
                 'طلب جديد من ' . $this->userName($model->seeker) . ' إلى ' . $this->userName($model->provider)
@@ -89,6 +93,20 @@ class DashboardNotificationObserver
      */
     public function updated(Model $model): void
     {
+        // Edited by its owner after an approval: hidden from clients until it is reviewed again.
+        if (($model instanceof Service || $model instanceof \App\Models\Portfolio)
+            && $model->wasChanged('is_approved') && !$model->is_approved && !$model->rejected_at
+            && (int) auth()->id() === (int) $model->user_id) {
+            $this->subject = $model;
+            $isService = $model instanceof Service;
+            $this->notify(
+                $isService ? 'خدمة معدلة بانتظار المراجعة' : 'عمل معدل بانتظار المراجعة',
+                'عدّل ' . $this->userName($model->user) . ($isService ? ' خدمة «' : ' العمل «') . $model->title . '» ويحتاج التعديل إلى اعتماد.'
+            );
+
+            return;
+        }
+
         if (!$model instanceof Order || !$model->wasChanged('status')) {
             return;
         }

@@ -44,7 +44,8 @@ class Order extends Model
      */
     public function orderable(): MorphTo
     {
-        return $this->morphTo();
+        // what was bought stays readable after the freelancer deletes it
+        return $this->morphTo()->withTrashed();
     }
 
     /**

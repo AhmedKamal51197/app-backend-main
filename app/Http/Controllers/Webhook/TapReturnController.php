@@ -68,6 +68,10 @@ class TapReturnController extends Controller
     private function redirect(?PaymentGatewayCheckout $checkout, string $status): RedirectResponse
     {
         $base = (string) ($status === 'paid' ? config('tap.success_url') : config('tap.failure_url'));
+        // No page of our own configured (empty, or the bare API address): show the simple result page.
+        if ($base === '' || (parse_url($base, PHP_URL_HOST) === request()->getHost() && trim((string) parse_url($base, PHP_URL_PATH), '/') === '')) {
+            $base = route('payment.result');
+        }
         $query = http_build_query(array_filter([
             'reference' => $checkout?->getAttribute('uuid'),
             'status' => $status,

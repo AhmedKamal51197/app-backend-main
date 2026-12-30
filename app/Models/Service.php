@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\HasUuid;
+use App\Traits\HidesContent;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Service extends Model
 {
     use HasUuid;
+    use HidesContent;
     use HasFactory;
     use SoftDeletes;
 
@@ -46,7 +48,40 @@ class Service extends Model
         'custom_offer' => 'boolean',
         'is_approved' => 'boolean',
         'rejected_at' => 'datetime',
+        'first_approved_at' => 'datetime',
     ];
+
+    /** The services of a banned freelancer are not shown to clients. */
+    public function scopeOwnerNotBanned($query)
+    {
+        return $query->whereDoesntHave('user', fn ($user) => $user->banned());
+    }
+
+    /** Bought, and the work is not finished yet: it can't be changed. */
+    public function hasActiveOrders(): bool
+    {
+        return Order::query()
+            ->where('orderable_type', ServicePackage::class)
+            ->whereIn('orderable_id', ServicePackage::withTrashed()->where('service_id', $this->id)->select('id'))
+            ->whereIn('status', User::HELD_ORDER_STATUSES)
+            ->exists();
+    }
+
+    /** Can a client buy it now? Custom offers are private (hidden) and need no review. */
+    public function isPurchasable(): bool
+    {
+        return !$this->trashed()
+            && !$this->user?->isBanned()
+            && ($this->custom_offer || ($this->is_approved && !$this->getAttribute('hidden')));
+    }
+
+    /** Changed by its owner: the admin reviews it again, clients don't see it meanwhile. */
+    public function sendToReview(): void
+    {
+        if (!$this->custom_offer) {
+            $this->update(['is_approved' => false, 'rejected_at' => null, 'rejection_reason' => null]);
+        }
+    }
 
     /**
      * Define the user relation
