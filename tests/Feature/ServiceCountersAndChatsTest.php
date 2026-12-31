@@ -48,7 +48,7 @@ class ServiceCountersAndChatsTest extends TestCase
         foreach (['seeker' => true, 'provider' => true, 'root' => false] as $name => $allowed) {
             Role::query()->firstOrCreate(['name' => $name, 'guard_name' => 'api'], ['uuid' => (string) Str::uuid(), 'allowed_user' => $allowed]);
         }
-        foreach (['Index Services', 'Details Services', 'Index Projects', 'Details Projects', 'Index Users', 'Details Users', 'View Users'] as $name) {
+        foreach (['Index Services', 'Details Services', 'Index Projects', 'Details Projects', 'Index Users', 'Details Users', 'View Users', 'Index Chats', 'Details Chats', 'Open Chats'] as $name) {
             Permission::query()->firstOrCreate(['name' => $name, 'guard_name' => 'api'], ['uuid' => (string) Str::uuid()]);
         }
         Role::findByName('root', 'api')->syncPermissions(Permission::all());
@@ -136,6 +136,35 @@ class ServiceCountersAndChatsTest extends TestCase
         $this->assertCount(2, $chats[0]['participants']);
         $this->assertSame('Can you start today?', $chats[0]['messages'][0]['content']);
         $this->assertSame($this->client->uuid, $chats[0]['messages'][0]['sender']['id']);
+    }
+
+    public function test_the_dashboard_opens_every_type_of_chat(): void
+    {
+        $project = Project::forceCreate(['title' => 'Site', 'description' => 'P', 'min_price' => 100, 'max_price' => 500, 'time' => 5, 'status' => 'pending', 'is_approved' => true, 'user_id' => $this->client->id, 'category_id' => 1, 'sub_category_id' => 1]);
+        $direct = $this->chat(['type' => 'user', 'user_uuid' => $this->freelancer->uuid], 'Hello');
+        $chats = [
+            'user' => $direct,
+            'service' => $this->chat(['type' => 'service', 'service_uuid' => $this->service->uuid], 'Is it ready?'),
+            'project' => $this->chat(['type' => 'project', 'project_uuid' => $project->uuid, 'user_uuid' => $this->freelancer->uuid], 'Can you start?'),
+        ];
+
+        Passport::actingAs($this->admin);
+        foreach ($chats as $type => $id) {
+            $data = $this->getJson('/admin/v1/chats/'.$id)->assertOk()->json('data');
+            $this->assertSame($type, $data['type']);
+            $this->assertCount(2, $data['participants'], $type);
+            $this->assertCount(1, $data['messages'], $type);
+        }
+        $this->getJson('/admin/v1/chats/'.$direct)->assertJsonPath('data.chattable', null);
+        $this->getJson('/admin/v1/chats')->assertOk();
+
+        // a direct message with a deleted account still opens
+        $this->freelancer->delete();
+        $this->getJson('/admin/v1/chats/'.$direct)->assertOk()->assertJsonPath('data.chattable', null);
+
+        // the admin starts a direct message and opens it
+        $mine = $this->postJson('/admin/v1/chats/open', ['user_uuid' => $this->client->uuid])->assertOk()->json('data.id');
+        $this->getJson('/admin/v1/chats/'.$mine)->assertOk()->assertJsonPath('data.type', 'user');
     }
 
     public function test_the_project_chat_stays_when_someone_joins_it(): void

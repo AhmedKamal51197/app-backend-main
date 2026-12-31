@@ -8,6 +8,8 @@ use App\Http\Requests\Admin\Chat\ChatIndexRequest;
 use App\Http\Requests\Admin\Chat\OpenChatRequest;
 use App\Http\Resources\Admin\Chat\ChatResource;
 use App\Models\Chat;
+use App\Models\Project;
+use App\Models\Service;
 use App\Services\Chat\AdminChatService;
 use App\Services\Chat\ChatService;
 use Exception;
@@ -57,7 +59,10 @@ class AdminChatController extends BaseAdminController
             'messages.sender' => fn ($query) => $query->withTrashed(),
         ]);
         // the owner of the project or service (the client of a project, the freelancer of a service)
-        $chat->chattable?->load(['user' => fn ($query) => $query->withTrashed()]);
+        // a direct message is linked to a user, who has no owner
+        if ($chat->chattable instanceof Project || $chat->chattable instanceof Service) {
+            $chat->chattable->load(['user' => fn ($query) => $query->withTrashed()]);
+        }
 
         if ($chat->type->value === ChatTypeEnum::PROJECT->value && $chat->chattable) {
             $projectOwnerId = $chat->chattable->user_id;
