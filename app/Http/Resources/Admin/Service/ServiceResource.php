@@ -48,7 +48,7 @@ class ServiceResource extends JsonResource
             'sub_category' => SubCategoryResource::make($this->whenLoaded('subCategory')),
             'skills' => ServiceSkillResource::collection($this->whenLoaded('skills')),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
-            'packages' => PackageResource::collection($this->whenLoaded('packages')),
+            'packages' => $this->whenLoaded('packages', fn () => PackageResource::ofService($this->resource->packages)),
             'purchase_count' => $this->when(isset($this->purchase_count), $this->purchase_count),
             'total_revenue' => $this->when(isset($this->total_revenue), $this->total_revenue),
             'first_package_price' => $this->when(isset($this->first_package_price), $this->first_package_price),

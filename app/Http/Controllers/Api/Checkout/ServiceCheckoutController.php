@@ -8,7 +8,9 @@ use App\Http\Requests\Api\Checkout\ServiceCheckoutRequest;
 use App\Models\ServicePackage;
 use App\Services\Checkout\CheckoutPricingService;
 use App\Services\Checkout\CheckoutService;
+use App\Services\Checkout\ServiceExtras;
 use Exception;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -46,10 +48,14 @@ class ServiceCheckoutController extends BaseApiController
                 return $this->jsonError($error);
             }
 
-            $checkout = $this->service->checkout($package, request()->user(), $request->validated());
+            $data['extras'] = ServiceExtras::resolve($package, $data['extra_ids'] ?? []);
+
+            $checkout = $this->service->checkout($package, request()->user(), $data);
 
             return $this->jsonSuccess(($checkout), __('Checkout Added successfully'));
 
+        } catch (HttpResponseException $exception) {
+            throw $exception;
         } catch (Exception $exception) {
             event(new LogExceptionEvent($exception));
 
@@ -67,13 +73,21 @@ class ServiceCheckoutController extends BaseApiController
      */
     public function preview(ServiceCheckoutRequest $request): JsonResponse
     {
-        $package = ServicePackage::where('uuid', $request->validated()['package_id'])->firstOrFail();
+        $data = $request->validated();
+        $package = ServicePackage::where('uuid', $data['package_id'])->firstOrFail();
 
         if ($error = $this->purchaseError($package)) {
             return $this->jsonError($error);
         }
 
-        return $this->jsonSuccess((new CheckoutPricingService())->breakdown((float) $package->getAttribute('price')));
+        $extras = ServiceExtras::resolve($package, $data['extra_ids'] ?? []);
+
+        // service_price is the service with its extras
+        return $this->jsonSuccess((new CheckoutPricingService())->breakdown(ServiceExtras::price($package, $extras)) + [
+            'package_price' => round((float) $package->getAttribute('price'), 2),
+            'extras' => $extras,
+            'days' => (int) $package->getAttribute('days') + array_sum(array_column($extras, 'days')),
+        ]);
     }
 
     /**

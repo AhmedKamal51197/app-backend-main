@@ -199,5 +199,6 @@
     "This service has an active order, you can change it when the order ends": "على هذه الخدمة طلب نشط، يمكنك تعديلها بعد انتهاء الطلب",
     "Portfolio approved successfully": "تمت الموافقة على العمل",
     "Portfolio rejected successfully": "تم رفض العمل",
-    "This freelancer is not available now": "هذا المستقل غير متاح حاليًا"
+    "This freelancer is not available now": "هذا المستقل غير متاح حاليًا",
+    "The selected extras are not available for this service": "الإضافات المختارة غير متاحة لهذه الخدمة"
 }

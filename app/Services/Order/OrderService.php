@@ -249,7 +249,7 @@ class OrderService
 
             // the price the client paid for, not the current one
             $price = (float) ($checkout->base_price ?? $servicePackage->price);
-            $order = Order::create([
+            $order = Order::create(($checkout->extras ? ['extras' => $checkout->extras] : []) + [
                 'price' => $price,
                 'paid_amount' => $checkout->amount,
                 'seeker_commissions' => round($commissionSetting->value * $price, 2),

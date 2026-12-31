@@ -11,6 +11,21 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PackageResource extends JsonResource
 {
+    private ?bool $isExtra = null;
+
+    /** The packages of one service: the first one is the service, the others are its extras. */
+    public static function ofService(iterable $packages): array
+    {
+        $packages = collect($packages)->sortBy('id')->values();
+
+        return $packages->map(function ($package, int $index) {
+            $resource = new static($package);
+            $resource->isExtra = $index > 0;
+
+            return $resource;
+        })->all();
+    }
+
     /**
      * Transform the resource into an array.
      *
@@ -24,6 +39,8 @@ class PackageResource extends JsonResource
             'id' => $this->uuid,
             'title' => $this->title,
             'price' => $this->price,
+            // false = the service itself, true = an extra that can be added to it
+            'is_extra' => $this->when($this->isExtra !== null, $this->isExtra),
             'days' => $this->days,
             'revisions' => $this->revisions,
             'unlimited_revisions' => $this->unlimited_revisions,

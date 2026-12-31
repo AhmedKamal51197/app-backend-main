@@ -6,16 +6,20 @@ use App\Models\Commission;
 use App\Models\CommissionSetting;
 use App\Models\Message;
 use App\Models\Order;
+use App\Models\PaymentGateway\PaymentGatewayCheckout;
 use App\Models\Portfolio;
 use App\Models\Project;
 use App\Models\Proposal;
 use App\Models\Service;
 use App\Models\ServicePackage;
 use App\Models\User;
+use App\Services\Order\OrderService;
+use App\Services\Payment\TapService;
 use App\Services\Portfolio\PortfolioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -48,7 +52,7 @@ class ServiceCountersAndChatsTest extends TestCase
         foreach (['seeker' => true, 'provider' => true, 'root' => false] as $name => $allowed) {
             Role::query()->firstOrCreate(['name' => $name, 'guard_name' => 'api'], ['uuid' => (string) Str::uuid(), 'allowed_user' => $allowed]);
         }
-        foreach (['Index Services', 'Details Services', 'Index Projects', 'Details Projects', 'Index Users', 'Details Users', 'View Users', 'Index Chats', 'Details Chats', 'Open Chats'] as $name) {
+        foreach (['Index Services', 'Details Services', 'Index Projects', 'Details Projects', 'Index Users', 'Details Users', 'View Users', 'Index Chats', 'Details Chats', 'Open Chats', 'Index Orders', 'Details Orders'] as $name) {
             Permission::query()->firstOrCreate(['name' => $name, 'guard_name' => 'api'], ['uuid' => (string) Str::uuid()]);
         }
         Role::findByName('root', 'api')->syncPermissions(Permission::all());
@@ -179,6 +183,65 @@ class ServiceCountersAndChatsTest extends TestCase
         $this->getJson('/admin/v1/projects/'.$project->uuid)->assertOk()
             ->assertJsonPath('data.chat_with_selected_proposal.id', $chat)
             ->assertJsonPath('data.chat_with_selected_proposal.messages.0.content', 'Hello');
+    }
+
+    public function test_a_service_is_bought_with_its_extras_in_one_payment(): void
+    {
+        config(['tap.enabled' => true, 'tap.secret_key' => 'sk_test_x', 'tap.currency' => 'SAR']);
+        CommissionSetting::query()->updateOrCreate(['key' => 'seeker'], ['value' => 0.1]);
+        DB::table('settings')->whereIn('setting_name', ['gateway_fee_percentage', 'gateway_fee_fixed'])->update(['setting_value' => 0]);
+        // the service: 20 SAR in 5 days, the extra: 5 SAR in 1 day
+        $service = Service::forceCreate(['title' => 'Shop', 'description' => 'S', 'type' => 'one_time', 'is_approved' => true, 'user_id' => $this->freelancer->id, 'category_id' => 1, 'sub_category_id' => 1]);
+        $add = fn (string $title, float $price, int $days) => ServicePackage::create(['title' => $title, 'price' => $price, 'days' => $days, 'revisions' => 2, 'service_id' => $service->id])->fresh();
+        [$base, $extra, $other] = [$add('Shop', 20, 5), $add('Fast', 5, 1), $add('Logo', 7, 2)];
+        $foreign = ServicePackage::query()->where('service_id', $this->service->id)->orderByDesc('id')->first();
+
+        Passport::actingAs($this->client);
+        $packages = $this->getJson('/api/v1/services/'.$service->uuid)->assertOk()->json('data.packages');
+        $this->assertSame([[$base->uuid, false], [$extra->uuid, true], [$other->uuid, true]], array_map(fn ($p) => [$p['id'], $p['is_extra']], $packages));
+
+        $preview = '/api/v1/checkouts/service/preview';
+        $alone = $this->postJson($preview, ['package_id' => $base->uuid])->assertOk()->json('data');
+        $this->assertEquals([20, 2, 22, [], 5], [$alone['service_price'], $alone['platform_commission'], $alone['total'], $alone['extras'], $alone['days']]);
+        $both = $this->postJson($preview, ['package_id' => $base->uuid, 'extra_ids' => [$extra->uuid]])->assertOk()->json('data');
+        $this->assertEquals([25, 20, 2.5, 27.5, 6], [$both['service_price'], $both['package_price'], $both['platform_commission'], $both['total'], $both['days']]);
+        $this->assertEquals([['id' => $extra->uuid, 'title' => 'Fast', 'price' => 5, 'days' => 1]], $both['extras']);
+
+        // another service's package, the service itself, the same extra twice, an extra as the service
+        foreach ([[$base, [$foreign->uuid]], [$base, [$base->uuid]], [$base, [$extra->uuid, $extra->uuid]], [$extra, [$other->uuid]]] as [$package, $ids]) {
+            foreach ([$preview, '/api/v1/checkouts/service'] as $url) {
+                $this->postJson($url, ['package_id' => $package->uuid, 'extra_ids' => $ids])->assertStatus(422);
+            }
+        }
+        $this->assertSame(0, PaymentGatewayCheckout::count());
+
+        Http::fake(['*/charges' => Http::response(['id' => 'chg_x', 'status' => 'INITIATED', 'amount' => 27.5, 'currency' => 'SAR', 'transaction' => ['url' => 'https://tap.example/pay']])]);
+        $this->postJson('/api/v1/checkouts/service', ['package_id' => $base->uuid, 'extra_ids' => [$extra->uuid]])->assertOk();
+        Http::assertSent(fn ($request) => (float) $request['amount'] === 27.5);
+        $checkout = PaymentGatewayCheckout::firstOrFail();
+        $this->assertEquals([27.5, 25], [$checkout->amount, $checkout->base_price]);
+
+        // the freelancer changes and deletes the extra before the payment is confirmed
+        $extra->update(['price' => 50, 'days' => 9]);
+        $extra->delete();
+        Http::fake(['*/charges/chg_x' => Http::response(['id' => 'chg_x', 'status' => 'CAPTURED', 'amount' => 27.5, 'currency' => 'SAR', 'metadata' => ['checkout_uuid' => $checkout->uuid]])]);
+        app(TapService::class)->syncCharge('chg_x');
+
+        $order = Order::where('orderable_id', $base->id)->firstOrFail();
+        $this->assertEquals([25, 27.5, 6, 2.5], [$order->price, $order->paidAmount(), $order->time, $order->seeker_commissions]);
+        $expected = fn (array $data) => $this->assertEquals(
+            [25, 20, 6, [['id' => $extra->uuid, 'title' => 'Fast', 'price' => 5, 'days' => 1]]],
+            [$data['price'], $data['package_price'], $data['time'], $data['extras']]
+        );
+        $expected($this->getJson('/api/v1/orders/'.$order->uuid)->assertOk()->json('data'));
+        Passport::actingAs($this->admin);
+        $expected($this->getJson('/admin/v1/orders/'.$order->uuid)->assertOk()->json('data'));
+
+        // the freelancer earns the total less the commission (10%)
+        $order->update(['status' => 'release_pending']);
+        app(OrderService::class)->release($order->fresh());
+        $this->assertEquals(22.5, $this->freelancer->walletBalance());
+        $this->assertEquals([], $this->order($foreign, $this->client, 'in_progress')->fresh()->extras ?? []);
     }
 
     public function test_a_work_takes_a_cover_and_five_album_files(): void

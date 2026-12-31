@@ -38,7 +38,7 @@ class ServiceResource extends JsonResource
                     || (int) $tag->skill->suggested_by === (int) auth()->id())
                 ->values())),
             'attachments' => AttachmentResource::collection($this->whenLoaded('attachments')),
-            'packages' => PackageResource::collection($this->whenLoaded('packages')),
+            'packages' => $this->whenLoaded('packages', fn () => PackageResource::ofService($this->resource->packages)),
             'rate' => $this->averageRate(),
             'rates' => $this->ratingsCount(),
             'is_favorite' => $this->isFavorite(),

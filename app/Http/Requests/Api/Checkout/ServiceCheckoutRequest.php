@@ -34,6 +34,9 @@ class ServiceCheckoutRequest extends FormRequest
 
         return [
             'package_id' => ['required', 'string', 'exists:service_packages,uuid'],
+            // the extras bought with the service, in the same payment
+            'extra_ids' => ['nullable', 'array', 'max:10'],
+            'extra_ids.*' => ['required', 'string', 'distinct'],
             // Tap shows its own payment page, so the MyFatoorah method id is only needed without Tap
             'payment_method_id' => [config('tap.enabled') ? 'nullable' : 'required', 'numeric']
         ];

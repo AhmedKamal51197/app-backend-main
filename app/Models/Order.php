@@ -21,6 +21,7 @@ class Order extends Model
 
     protected $casts = [
         'main_order' => 'boolean',
+        'extras' => 'array',
         'approved_at' => 'datetime',
         'released_at' => 'datetime',
         'cancelled_at' => 'datetime',
@@ -78,7 +79,8 @@ class Order extends Model
         static::creating(function (Order $order) {
             // Set time from orderable if available
             if ($order->orderable && $order->orderable->days) {
-                $order->time = $order->orderable->days;
+                // the extras bought with a service add their days
+                $order->time = $order->orderable->days + array_sum(array_column($order->extras ?? [], 'days'));
             }
 
             // Generate code like #ORD92-SK
@@ -227,6 +229,12 @@ class Order extends Model
         return $query->where(fn ($query) => $query
             ->when($side !== 'seeker', fn ($q) => $q->orWhere('provider_id', $user->id))
             ->when($side !== 'provider', fn ($q) => $q->orWhere('seeker_id', $user->id)));
+    }
+
+    /** The price of the service without its extras. */
+    public function packagePrice(): float
+    {
+        return round((float) $this->price - array_sum(array_column($this->extras ?? [], 'price')), 2);
     }
 
     /**

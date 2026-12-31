@@ -21,6 +21,8 @@ class PaymentGatewayCheckout extends Model
 
     protected $guarded = ['id'];
 
+    protected $casts = ['extras' => 'array'];
+
     /**
      * Morph relation to determine from any model the checkout created
      *

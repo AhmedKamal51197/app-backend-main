@@ -201,5 +201,6 @@
     "This service has an active order, you can change it when the order ends": "This service has an active order, you can change it when the order ends",
     "Portfolio approved successfully": "Portfolio approved successfully",
     "Portfolio rejected successfully": "Portfolio rejected successfully",
-    "This freelancer is not available now": "This freelancer is not available now"
+    "This freelancer is not available now": "This freelancer is not available now",
+    "The selected extras are not available for this service": "The selected extras are not available for this service"
 }

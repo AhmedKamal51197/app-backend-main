@@ -44,11 +44,13 @@ class CheckoutService
         try {
 
             $gateway = config('tap.enabled') ? PaymentGatewaysEnum::TAP : PaymentGatewaysEnum::MYFATOORAH;
+            $extras = $data['extras'] ?? [];
+            $price = ServiceExtras::price($package, $extras);
 
-            $checkout = PaymentGatewayCheckout::create([
-                'amount' => (new CheckoutPricingService())->total((float) $package->getAttribute('price')),
+            $checkout = PaymentGatewayCheckout::create(($extras ? ['extras' => $extras] : []) + [
+                'amount' => (new CheckoutPricingService())->total($price),
                 // the order is created with this price, whatever happens to the original
-                'base_price' => round((float) $package->getAttribute('price'), 2),
+                'base_price' => $price,
                 'payable_id' => $package->getAttribute('id'),
                 'payable_type' => ServicePackage::class,
                 'user_id' => $user->getAttribute('id'),

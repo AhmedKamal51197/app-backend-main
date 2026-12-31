@@ -35,6 +35,9 @@ class OrderResource extends JsonResource
             'time' => $this->time,
             'code' => $this->code,
             'price' => $this->price,
+            // a service bought with extras: price and time are the totals
+            'package_price' => $this->resource->packagePrice(),
+            'extras' => $this->extras ?? [],
             'commissions' => $this->commissions,
             'status' => $this->status,
             // Single reason field for the frontend, populated when the order was cancelled or disputed.
