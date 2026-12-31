@@ -132,22 +132,37 @@ class AdminWalletService
         $checkouts = PaymentGatewayCheckout::with('user')->findMany($ids['checkout'] ?? [])->keyBy('id');
 
         return $deposits->through(function ($row) use ($wallets, $checkouts) {
-            $deposit = $row->source === 'wallet' ? $wallets[$row->id] : $checkouts[$row->id];
-
-            $before = (float) Wallet::where('user_id', $deposit->user_id)
-                ->when($row->source === 'wallet',
-                    fn ($query) => $query->where('id', '<', $deposit->id),
-                    fn ($query) => $query->where('created_at', '<=', $deposit->created_at))
-                ->sum('balance');
-
-            $deposit->balance_before = round($before, 2);
-            // an unpaid top-up adds nothing
-            $deposit->balance_after = round($before + ($deposit->credit ?? 0), 2);
-            $deposit->deposit_status = $row->source === 'wallet' ? 'completed'
-                : ($this->isRejectedTopUp($deposit) ? 'rejected' : 'processing');
-
-            return $deposit;
+            return $this->describeDeposit($row->source === 'wallet' ? $wallets[$row->id] : $checkouts[$row->id]);
         });
+    }
+
+    /** One row of the deposits table, by its id: a wallet credit or an unpaid top-up. */
+    public function findDeposit(string $uuid): Wallet|PaymentGatewayCheckout
+    {
+        $deposit = Wallet::with(['user', 'referencable', 'receipt'])->where('uuid', $uuid)->where('credit', '>', 0)->first()
+            ?? PaymentGatewayCheckout::with('user')->where('uuid', $uuid)
+                ->where('payable_type', User::class)->where('is_processed', false)->firstOrFail();
+
+        return $this->describeDeposit($deposit);
+    }
+
+    /** Adds the balance before and after, and the status. */
+    private function describeDeposit(Wallet|PaymentGatewayCheckout $deposit): Wallet|PaymentGatewayCheckout
+    {
+        $isCredit = $deposit instanceof Wallet;
+        $before = (float) Wallet::where('user_id', $deposit->user_id)
+            ->when($isCredit,
+                fn ($query) => $query->where('id', '<', $deposit->id),
+                fn ($query) => $query->where('created_at', '<=', $deposit->created_at))
+            ->sum('balance');
+
+        $deposit->balance_before = round($before, 2);
+        // an unpaid top-up adds nothing
+        $deposit->balance_after = round($before + ($isCredit ? $deposit->credit : 0), 2);
+        $deposit->deposit_status = $isCredit ? 'completed'
+            : ($this->isRejectedTopUp($deposit) ? 'rejected' : 'processing');
+
+        return $deposit;
     }
 
     /** Refused by the bank, given up, or never paid (Tap is asked again for 3 days only). */

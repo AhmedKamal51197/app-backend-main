@@ -4,12 +4,11 @@ namespace App\Http\Controllers\Admin\Wallet;
 
 use App\Http\Controllers\Admin\BaseAdminController;
 use App\Http\Resources\Admin\PaymentRequest\PaymentRequestResource;
-use App\Http\Resources\Admin\Receipt\ReceiptResource;
+use App\Http\Resources\Admin\Receipt\DepositReceiptResource;
 use App\Http\Resources\Admin\RefundRequest\RefundRequestResource;
 use App\Http\Resources\Admin\User\UserMiniResource;
 use App\Http\Resources\Admin\Wallet\DepositResource;
 use App\Models\Setting;
-use App\Models\Wallet;
 use App\Services\Wallet\AdminWalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -101,22 +100,14 @@ class WalletController extends BaseAdminController
     }
 
     /**
-     * Get receipt for a specific wallet transaction
+     * Get the receipt of a deposit, whatever its status (processing, completed or rejected)
      *
-     * @param Wallet $wallet
+     * @param string $wallet the id of the deposit row
      *
      * @return JsonResponse
      */
-    public function getReceipt(Wallet $wallet): JsonResponse
+    public function getReceipt(string $wallet): JsonResponse
     {
-        $receipt = $wallet->receipt;
-
-        if (!$receipt) {
-            return $this->jsonSuccess([]);
-        }
-
-        $receipt->load('user');
-
-        return $this->jsonSuccess(ReceiptResource::make($receipt));
+        return $this->jsonSuccess(DepositReceiptResource::make($this->service->findDeposit($wallet)));
     }
 }

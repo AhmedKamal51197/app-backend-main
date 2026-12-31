@@ -472,6 +472,17 @@ class AccessAndMoneyGuardsTest extends TestCase
         $done = $list('deposit_status=completed')['data'][0];
         $this->assertEquals([0, 500, 500], [$done['balance_before'], $done['credit_amount'], $done['balance_after']]);
         $this->assertCount(2, $list('deposits_limit=2&deposits_page=2')['data']);
+
+        // every row has a receipt, with its own status
+        $receipt = fn (string $id) => $this->getJson('/admin/v1/wallets/'.$id.'/receipt', ['app-language' => 'ar']);
+        foreach ([[$open->uuid, 'processing', null, 0], [$refused->uuid, 'rejected', 'رفض البنك البطاقة', 0], [$done['id'], 'completed', null, 500]] as [$id, $status, $reason, $added]) {
+            $data = $receipt($id)->assertOk()->json('data');
+            $this->assertSame([$status, $reason, $this->client->uuid], [$data['status'], $data['reason'], $data['user']['id']]);
+            $this->assertEquals([500, $added], [$data['amount'], $data['balance_after'] - $data['balance_before']]);
+            $this->assertNotNull($data['id']);
+        }
+        $receipt($paid->uuid)->assertNotFound(); // its row is the wallet credit now
+        $receipt((string) Str::uuid())->assertNotFound();
     }
 
     public function test_a_declined_refund_keeps_both_reasons(): void
